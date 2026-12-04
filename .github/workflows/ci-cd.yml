@@ -92,7 +92,7 @@ jobs:
       - name: Setup Node.js
         uses: KevinDeBenedetti/github-workflows/.github/actions/setup-node@v0.56.2
         with:
-          node-version: '22'
+          node-version: '26'
 
       - name: Build
         env:

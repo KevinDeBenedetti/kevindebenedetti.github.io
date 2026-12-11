@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/compare/v0.3.2...v0.4.0) (2026-12-11)
+
+
+### Features
+
+* **analytics:** load the self-hosted Umami tracker from repository variables ([13bd35a](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/commit/13bd35abb4c62fc36198c25f8000011906cb99ed)), closes [#162](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/issues/162)
+
 ## [0.3.2](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/compare/v0.3.1...v0.3.2) (2026-11-24)
 
 

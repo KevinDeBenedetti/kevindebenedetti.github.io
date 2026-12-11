@@ -50,6 +50,24 @@ describe('prek.toml version pins', () => {
   })
 })
 
+// The release line a caret range accepts: the major, or `0.<minor>` below 1.0,
+// where a minor is a breaking release.
+const caretLine = (range: string) => {
+  const [major, minor] = range.replace(/^\^/, '').split('.')
+  return major === '0' ? `0.${minor}` : major
+}
+
+describe('package.json overrides', () => {
+  it('hold esbuild on the release line vite accepts', () => {
+    const override: string = JSON.parse(read('package.json')).overrides.esbuild
+    const viteRange: string = JSON.parse(read('node_modules/vite/package.json')).dependencies.esbuild
+
+    // esbuild 0.28 under vite 6 fails `vitepress build` ("Transforming
+    // destructuring ... is not supported yet"): renovate.json caps it.
+    expect(caretLine(override), `overrides.esbuild ${override} within vite's esbuild ${viteRange}`).toBe(caretLine(viteRange))
+  })
+})
+
 describe('github-workflows pin', () => {
   it('names its release, by tag or by commit', () => {
     const uses = 'uses: KevinDeBenedetti/github-workflows/.github/workflows/ci-shell.yml'

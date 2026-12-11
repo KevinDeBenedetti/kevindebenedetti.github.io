@@ -25,6 +25,11 @@
       "enabled": false
     },
     {
+      "description": "vite 6 (under VitePress 1.x) requires esbuild ^0.25: a 0.x minor is a breaking release, which the overrides rule above lets through, and esbuild 0.28 fails `vitepress build` (scripts/__tests__/version-pins.test.ts). Raise the cap with vite's own esbuild range.",
+      "matchPackageNames": ["esbuild"],
+      "allowedVersions": "<0.26.0"
+    },
+    {
       "description": "oxlint is pinned twice (package.json and the prek hook): one pull request moves both.",
       "matchPackageNames": ["oxlint"],
       "groupName": "oxlint"

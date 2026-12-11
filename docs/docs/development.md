@@ -50,8 +50,7 @@ kevindebenedetti.github.io/
 │   ├── release/               # release-please config + manifest
 │   └── workflows/
 │       ├── ci-cd.yml          # CI checks + GitHub Pages deploy + release
-│       ├── docs-poll.yml      # Redeploys when a project's docs/ changed
-│       └── renovate.yml       # Runs Renovate (dependency update PRs)
+│       └── docs-poll.yml      # Redeploys when a project's docs/ changed
 ├── .vitepress/
 │   ├── config.ts              # VitePress config (nav, sidebar, edit links built at load)
 │   ├── shiki/                 # Extra Shiki grammars (LogQL)

@@ -1,10 +1,11 @@
 // @vitest-environment node
 /**
- * prek.toml repeats two versions that bump pull requests change elsewhere:
- * oxlint (package.json; Renovate moves both in one PR, see renovate.json) and
- * the github-workflows release (every .github/workflows/ file, the release bump
- * PR). These tests fail on a PR that moves one copy only, so the git hook and
- * CI run the same versions.
+ * prek.toml repeats two versions that Renovate pull requests change elsewhere:
+ * oxlint (package.json; one PR moves both, see renovate.json) and the
+ * github-workflows release (every .github/workflows/ file; the weekly
+ * non-major PR moves its pins with the prek.toml rev, without the 3-day soak).
+ * These tests fail on a PR that moves one copy only, so the git hook and CI
+ * run the same versions.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,6 +17,12 @@ const read = (path: string) => readFileSync(join(ROOT, path), 'utf-8')
 
 const prek = read('prek.toml')
 
+// The github-workflows releases a workflow file pins: by tag (`@v1.2.3`), or
+// by the release's commit with its tag in a comment (`@<sha> # v1.2.3`, what
+// Renovate writes).
+const GITHUB_WORKFLOWS_PIN = /KevinDeBenedetti\/github-workflows\/\S+@(?:[0-9a-f]{40}\s+#\s*)?(v[\d.]+)/g
+const pinnedReleases = (workflow: string) => [...workflow.matchAll(GITHUB_WORKFLOWS_PIN)].map((m) => m[1])
+
 describe('prek.toml version pins', () => {
   it('runs the oxlint version of package.json', () => {
     const range: string = JSON.parse(read('package.json')).devDependencies.oxlint
@@ -26,16 +33,19 @@ describe('prek.toml version pins', () => {
 
   it('runs the github-workflows release of the workflows', () => {
     const workflows = readdirSync(join(ROOT, '.github/workflows')).filter((f) => /\.ya?ml$/.test(f))
-    const workflowPins = new Set(
-      workflows.flatMap((f) =>
-        [...read(`.github/workflows/${f}`).matchAll(/KevinDeBenedetti\/github-workflows\/\S+@(v[\d.]+)/g)].map(
-          (m) => m[1],
-        ),
-      ),
-    )
+    const workflowPins = new Set(workflows.flatMap((f) => pinnedReleases(read(`.github/workflows/${f}`))))
     const hookRev = prek.match(/repo = "https:\/\/github\.com\/KevinDeBenedetti\/github-workflows"\s*\n(?:#.*\n)*rev = "([^"]+)"/)?.[1]
 
     expect([...workflowPins], 'one github-workflows release across .github/workflows/').toHaveLength(1)
     expect(hookRev, 'rev of the github-workflows hooks in prek.toml').toBe([...workflowPins][0])
+  })
+})
+
+describe('github-workflows pin', () => {
+  it('names its release, by tag or by commit', () => {
+    const uses = 'uses: KevinDeBenedetti/github-workflows/.github/workflows/ci-shell.yml'
+
+    expect(pinnedReleases(`${uses}@v0.56.2`)).toEqual(['v0.56.2'])
+    expect(pinnedReleases(`${uses}@8f5baf7126bd980d9b00c4ded1bdf022a3124647 # v0.58.0`)).toEqual(['v0.58.0'])
   })
 })

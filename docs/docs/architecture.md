@@ -125,7 +125,7 @@ release-please runs on `GITHUB_TOKEN` only, so the release PR, its commits, and 
 
 ### Dependency updates
 
-[Renovate](https://docs.renovatebot.com/) runs from `.github/workflows/renovate.yml`, which calls the `renovate.yml` shared workflow of [github-workflows](https://github.com/KevinDeBenedetti/github-workflows) every day at 01:17 UTC. `renovate.json` extends the shared preset [`KevinDeBenedetti/renovate-config`](https://github.com/KevinDeBenedetti/renovate-config): `config:best-practices`, pull requests on Monday before 6am Paris time only, a 3-day release age, and the `prek.toml` hook revs. On top of it, `renovate.json` keeps this repository's own rules:
+[Renovate](https://docs.renovatebot.com/) runs from the [scheduled workflow](https://github.com/KevinDeBenedetti/renovate-config/blob/main/.github/workflows/renovate.yml) of `KevinDeBenedetti/renovate-config`, every four hours from 01:17 UTC, for the repositories its [`global.json`](https://github.com/KevinDeBenedetti/renovate-config/blob/main/global.json) lists. `renovate.json` extends the shared preset [`KevinDeBenedetti/renovate-config`](https://github.com/KevinDeBenedetti/renovate-config): `config:best-practices`, pull requests on Monday before 6am Paris time only, a 3-day release age, and the `prek.toml` hook revs. On top of it, `renovate.json` keeps this repository's own rules:
 
 | Rule                       | Why                                                                                        |
 | -------------------------- | ------------------------------------------------------------------------------------------ |
@@ -134,10 +134,10 @@ release-please runs on `GITHUB_TOKEN` only, so the release PR, its commits, and 
 | `typescript` below 7       | vue-tsc still needs the `typescript/lib/tsc` subpath that TypeScript 7 dropped              |
 | No majors for `overrides`  | They hold transitive dependencies at a patched floor of the major their parents accept     |
 
-The github-workflows pins are left to that repository's `propagate-release` job. `scripts/__tests__/version-pins.test.ts` fails when the workflows or `prek.toml` pin different releases, or when the prek oxlint pin differs from `package.json`. The `renovate-config-validator` prek hook checks `renovate.json` before a commit and in CI.
+Renovate moves the github-workflows pins, with the `prek.toml` rev, in its weekly non-major pull request: the preset exempts `KevinDeBenedetti/github-workflows` from the 3-day release age. `scripts/__tests__/version-pins.test.ts` fails when the workflows or `prek.toml` pin different releases, or when the prek oxlint pin differs from `package.json`. The `renovate-config-validator` prek hook checks `renovate.json` before a commit and in CI.
 
 ::: warning App token
-The workflow uses the release GitHub App: the `RELEASE_APP_CLIENT_ID` variable and the `RELEASE_APP_PRIVATE_KEY` secret must exist on the repository, and the App needs **Contents**, **Issues**, **Pull requests**, **Workflows** and **Commit statuses** set to *Read and write*. A manual run is a dry run by default: its log lists the updates found.
+Renovate uses the release GitHub App's token: the App must stay installed on this repository, with **Contents**, **Issues**, **Pull requests**, **Workflows** and **Commit statuses** set to *Read and write*. A manual run starts from renovate-config's [Renovate workflow](https://github.com/KevinDeBenedetti/renovate-config/actions/workflows/renovate.yml), with `repository` set to `kevindebenedetti.github.io`: `gh workflow run renovate.yml --repo KevinDeBenedetti/renovate-config -f repository=kevindebenedetti.github.io`. It is a dry run by default.
 :::
 
 ### Link checks

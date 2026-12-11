@@ -117,6 +117,10 @@ Defined in `.github/workflows/ci-cd.yml`, built on the shared workflows of [gith
 In **Settings → Pages → Build and deployment**, the source must be **GitHub Actions**. With **Deploy from a branch**, GitHub also runs its own *pages build and deployment* on every push: it publishes a Jekyll render of the raw repository, which replaces the site until the VitePress deploy lands — and stays online if that deploy fails.
 :::
 
+### Analytics
+
+The site loads a self-hosted [Umami](https://docs.umami.is/docs) tracker on every page (`scripts/analytics.ts`). Its script URL and website ID are not in the repository: the Pages build reads them from the `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID` repository variables (`gh variable set UMAMI_SCRIPT_URL --repo KevinDeBenedetti/kevindebenedetti.github.io`, which reads the value from standard input). Without both, as in a local build or the pull request build, the site has no tracker. `data-domains` limits it to `kevindebenedetti.github.io`, so a local preview counts no visit.
+
 ### Releases
 
 [release-please](https://github.com/googleapis/release-please) (config in `.github/release/`) keeps a release PR open with the next version and its `CHANGELOG.md` entries. Merging it tags `vX.Y.Z` and publishes a GitHub Release. Only commits that land in the changelog (`feat`, `fix`, `perf`, `revert`) open a release PR; `chore`, `docs`, `ci`, and `deps` commits ship with the next one.

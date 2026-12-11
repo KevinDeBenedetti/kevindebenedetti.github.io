@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
+import { analyticsHead } from '../scripts/analytics'
 import { buildSiteNavigation, editLinkPattern, pageDescription } from '../scripts/site-navigation'
 import { logql } from './shiki/logql'
 
@@ -102,6 +103,8 @@ export default defineConfig({
     ['meta', { name: 'twitter:image',      content: OG_IMAGE }],
     ['meta', { name: 'twitter:creator',    content: '@KevinDeBenedetti' }],
     ['meta', { name: 'twitter:site',       content: '@KevinDeBenedetti' }],
+    // Umami, from the UMAMI_* repository variables (Pages build only)
+    ...analyticsHead(process.env),
   ],
 
   // Inject per-page head tags: canonical, og:*, twitter:*, og:type, JSON-LD

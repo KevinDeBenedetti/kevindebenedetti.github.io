@@ -2,8 +2,8 @@
 /**
  * prek.toml repeats two versions that Renovate pull requests change elsewhere:
  * oxlint (package.json; one PR moves both, see renovate.json) and the
- * github-workflows release (every .github/workflows/ file; the weekly
- * non-major PR moves its pins with the prek.toml rev, without the 3-day soak).
+ * github-workflows release (every .github/workflows/ file; its weekly
+ * renovate/github-workflows PR moves those pins with the prek.toml rev).
  * These tests fail on a PR that moves one copy only, so the git hook and CI
  * run the same versions.
  */
@@ -38,6 +38,15 @@ describe('prek.toml version pins', () => {
 
     expect([...workflowPins], 'one github-workflows release across .github/workflows/').toHaveLength(1)
     expect(hookRev, 'rev of the github-workflows hooks in prek.toml').toBe([...workflowPins][0])
+  })
+
+  // github-workflows also tags each minor (`v0.58` beside `v0.58.0`).
+  // Renovate's default semver-coerced versioning reads `v0.58` as 0.58.0 and
+  // can pick it, a moving tag the workflows never pin.
+  it('moves the github-workflows rev to full releases only', () => {
+    const comment = prek.match(/^#\s*renovate:.*depName=KevinDeBenedetti\/github-workflows\b.*$/m)?.[0]
+
+    expect(comment, '# renovate: comment above the github-workflows rev').toMatch(/\sversioning=semver(\s|$)/)
   })
 })
 

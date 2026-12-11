@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "This repository's own rules, on top of the shared preset KevinDeBenedetti/renovate-config (config:best-practices, the Monday window in Europe/Paris, the 3-day release age, the prek.toml hook revs, the github-workflows pins, exempt from the release age, moved with their prek.toml rev in the weekly non-major pull request, labels).",
+  "description": "This repository's own rules, on top of the shared preset KevinDeBenedetti/renovate-config (config:best-practices, the Monday window in Europe/Paris, the 3-day release age, the prek.toml hook revs, the github-workflows pins, exempt from the release age, moved with their prek.toml rev in a weekly pull request of their own, never automerged, labels).",
   "extends": ["github>KevinDeBenedetti/renovate-config"],
   "enabledManagers": ["bun", "github-actions", "custom.regex"],
   "customManagers": [

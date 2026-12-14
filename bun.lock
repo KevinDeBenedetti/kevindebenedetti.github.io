@@ -6,10 +6,10 @@
       "devDependencies": {
         "@j178/prek": "^0.6.1",
         "@types/bun": "^1.4.5",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@vitejs/plugin-vue": "^6.1.1",
         "@vue/test-utils": "^2.6.0",
-        "jsdom": "^31.0.1",
+        "jsdom": "^31.2.0",
         "oxlint": "^1.97.0",
         "typescript": "^6.0.3",
         "vitepress": "^1.6.4",

@@ -61,10 +61,10 @@ kevindebenedetti.github.io/
 │       ├── custom.css         # Design tokens, motion rules and global styles
 │       └── components/        # Vue components + __tests__/
 ├── docs/
-│   ├── index.md               # ⚠️ Generated homepage — do not edit
+│   ├── index.md               # ⚠️ Generated homepage — not committed
 │   ├── about/                 # About page — committed
 │   ├── docs/                  # This hub's own docs — committed
-│   └── projects/              # ⚠️ Generated Projects table — do not edit
+│   └── projects/              # ⚠️ Generated Projects table — not committed
 ├── public/                    # Static assets (avatar, favicons, robots.txt)
 ├── scripts/
 │   ├── github.ts              # GitHub API client shared by the scripts

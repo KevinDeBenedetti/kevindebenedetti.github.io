@@ -18,7 +18,7 @@
 
 ## Generated and synced content
 
-- Do not hand-edit `docs/index.md`, `docs/projects/index.md`, `.vitepress/dist/**`, or `.vitepress/cache/**`. Regenerate them from source.
+- Do not hand-edit `docs/index.md`, `docs/projects/index.md`, `.vitepress/dist/**`, or `.vitepress/cache/**`. Regenerate them from source; the first two, like `synced/`, are not committed.
 - Treat `synced/<project>/**` as copies from source repositories: the folder is gitignored and emptied by every `bun run sync-docs`.
 - If documentation belongs to a source repository, change it in that repository, never in the synced copy here.
 - `public/**` holds this repository's static assets; `public/sync-state.json` is generated.

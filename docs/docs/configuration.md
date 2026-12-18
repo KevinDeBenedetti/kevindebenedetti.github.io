@@ -85,3 +85,7 @@ Used by `scripts/sync-docs.ts` at sync time and by `scripts/check-docs-changes.t
 | `GITHUB_OWNER`   | `KevinDeBenedetti`                   | GitHub username to fetch repositories for.                                                                      |
 | `GITHUB_API_URL` | `https://api.github.com`             | GitHub API base URL. Override for GitHub Enterprise.                                                            |
 | `SITE_URL`       | `https://kevindebenedetti.github.io` | Live site the docs poll reads `/sync-state.json` from (`scripts/check-docs-changes.ts` only).                   |
+
+## `scripts/hub.ts`
+
+The hub's own identity: its owner, this repository's name, its default branch and the site URL. The scripts, `.vitepress/config.ts` and the theme components all import these values from it, and the defaults of `GITHUB_OWNER` and `SITE_URL` above come from it too. To rename the repository or move the hub to another account, change them there, the site URL included: it is not derived from the repository name, since only a `<owner>.github.io` repository is published at its own domain.

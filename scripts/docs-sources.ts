@@ -13,9 +13,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { apiError, fetchPublicRepos, githubHeaders, type GitHubSettings } from './github'
+import { HUB_REPO_NAME } from './hub'
 
 /** Repositories never synced: their docs are written in this repository. */
-const EXCLUDED_REPOS = new Set(['kevindebenedetti.github.io'])
+const EXCLUDED_REPOS = new Set([HUB_REPO_NAME])
 
 export interface DocsSource {
   /** Repository name, used as synced/<slug>/ and as URL prefix. */

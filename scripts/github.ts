@@ -1,3 +1,5 @@
+import { HUB_OWNER } from './hub'
+
 /** Whose repositories to read, and from which GitHub API. */
 export interface GitHubSettings {
   owner: string
@@ -11,7 +13,7 @@ export interface GitHubSettings {
  */
 export function githubSettings(env: Record<string, string | undefined> = process.env): GitHubSettings {
   return {
-    owner: env.GITHUB_OWNER ?? 'KevinDeBenedetti',
+    owner: env.GITHUB_OWNER ?? HUB_OWNER,
     apiUrl: env.GITHUB_API_URL ?? 'https://api.github.com',
   }
 }

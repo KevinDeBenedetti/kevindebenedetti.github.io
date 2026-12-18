@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vitepress'
+import { defineConfigWithTheme } from 'vitepress'
 import { analyticsHead } from '../scripts/analytics'
 import { HUB_OWNER, OWNER_PROFILE_URL, SITE_URL } from '../scripts/hub'
 import { buildSiteNavigation, editLinkPattern, pageDescription } from '../scripts/site-navigation'
 import { logql } from './shiki/logql'
+import type { HubThemeConfig } from './theme/theme-config'
 
 // Site title, shown in the nav bar; every page but the homepage is titled
 // "<page> | <SITE_NAME>".
@@ -20,10 +21,10 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 // Nav, sidebar and edit links come from the projects found on disk: run
 // `bun run generate` first so synced/ is populated.
-const { projects, nav, sidebar } = buildSiteNavigation(ROOT)
+const { projects, nav, sidebar, projectLinks } = buildSiteNavigation(ROOT)
 
 // https://vitepress.dev/reference/site-config
-export default defineConfig({
+export default defineConfigWithTheme<HubThemeConfig>({
   srcDir: '.',
   // CLAUDE.md, GLOSSARY.md and docs/adr/ are agent material for this repo,
   // not hub pages (see .agents/domain.md); CHANGELOG.md is release-please's.
@@ -180,6 +181,8 @@ export default defineConfig({
 
   themeConfig: {
     nav,
+
+    projectLinks,
 
     sidebar,
 

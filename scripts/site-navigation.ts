@@ -52,9 +52,17 @@ export interface GeneratedPage {
   content: string
 }
 
+/** A link to a project's overview, titled after the project. */
+export interface ProjectLink {
+  text: string
+  link: string
+}
+
 export interface SiteNavigation {
   projects: Project[]
   nav: NavItem[]
+  /** Every project's overview, in project order: the footer's project row. */
+  projectLinks: ProjectLink[]
   /** Sidebar per URL prefix (`/<slug>/`, `/projects/`, `/about/`). */
   sidebar: Record<string, SidebarItem[]>
   /** Index page of each project that has none, then the homepage and the Projects page. */
@@ -442,6 +450,7 @@ export function buildSiteNavigation(root: string): SiteNavigation {
       { text: 'Home', link: '/' },
       { text: 'About', link: '/about/' },
     ],
+    projectLinks: projects.map((p) => ({ text: p.title, link: `/${p.slug}/` })),
     sidebar: buildSidebar(projects, pagesBySlug),
     pages: [
       ...projects

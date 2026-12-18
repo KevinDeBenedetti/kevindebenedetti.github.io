@@ -225,6 +225,23 @@ describe('projects', () => {
   })
 })
 
+describe('project links', () => {
+  it('links every project by title to its overview, in project order', () => {
+    const root = repo({
+      ...synced('tools'),
+      'synced/tools/page.md': '# Page\n',
+      'docs/first/index.md': '---\nrepo: owner/first\norder: 0\n---\n\n# First Project\n',
+    })
+
+    const { projectLinks } = buildSiteNavigation(root)
+
+    expect(projectLinks).toEqual([
+      { text: 'First Project', link: '/first/' },
+      { text: 'Tools', link: '/tools/' },
+    ])
+  })
+})
+
 describe('sidebar across the site', () => {
   it('shows every project on each project path, /projects/ and /about/, expanding only the current one', () => {
     const root = repo({

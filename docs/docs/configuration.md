@@ -63,7 +63,7 @@ Key settings:
 | `base`                 | `/`                                                                                 |
 | `srcDir`               | `.` (repo root)                                                                     |
 | `srcExclude`           | `README.md`, `TODO.md`, `CHANGELOG.md`, `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/**`   |
-| `rewrites`             | Maps `synced/:slug/*` and `docs/:slug/*` → `/:slug/*`                               |
+| `rewrites`             | `pageRoute` (site navigation): `synced/<slug>/*`, `docs/<slug>/*` → `/<slug>/*`     |
 | `title`                | `Home`, the nav bar title (pages use the `:title \| Kevin's Docs` template)          |
 | `themeConfig.nav`      | `nav` from `buildSiteNavigation`                                                    |
 | `themeConfig.sidebar`  | `sidebar` from `buildSiteNavigation`                                                |

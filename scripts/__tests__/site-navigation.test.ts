@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse as parseYaml } from 'yaml'
 import type { SyncedSource } from '../docs-sources'
-import { buildSiteNavigation, editLinkPattern, pageDescription } from '../site-navigation'
+import { buildSiteNavigation, editLinkPattern, pageDescription, pageRoute } from '../site-navigation'
 
 const roots: string[] = []
 
@@ -222,6 +222,22 @@ describe('projects', () => {
     const root = repo({ ...synced('gone', 'here'), 'synced/here/page.md': '# Page\n' })
 
     expect(buildSiteNavigation(root).projects.map((p) => p.slug)).toEqual(['here'])
+  })
+})
+
+describe('page routes', () => {
+  it('serves a project page at /<slug>/, from synced/ or docs/ alike', () => {
+    expect(pageRoute('synced/tools/guides/setup.md')).toBe('tools/guides/setup.md')
+    expect(pageRoute('synced/tools/index.md')).toBe('tools/index.md')
+    expect(pageRoute('docs/about/index.md')).toBe('about/index.md')
+    expect(pageRoute('docs/projects/index.md')).toBe('projects/index.md')
+  })
+
+  it('serves the homepage at the root and leaves any other page where it is', () => {
+    expect(pageRoute('docs/index.md')).toBe('index.md')
+    expect(pageRoute('docs/notes.md')).toBe('notes.md')
+    expect(pageRoute('notes.md')).toBe('notes.md')
+    expect(pageRoute('other/docs/page.md')).toBe('other/docs/page.md')
   })
 })
 

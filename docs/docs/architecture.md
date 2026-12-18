@@ -67,6 +67,8 @@ Both this step and `.vitepress/config.ts` get their data from one module, `scrip
 
 Sidebar items are built recursively: files and directories at the same level with matching names are merged into a collapsible group (e.g. `kubernetes.md` + `kubernetes/` → one entry with nested children).
 
+`docs/index.md` and `docs/projects/index.md` are written on every `bun run dev` and `bun run build`, and are not committed (`.gitignore`). In a fresh checkout, `bun scripts/generate-config.ts` writes them offline (local projects only, until a sync has run); `bun run generate` syncs first.
+
 ### `docs/index.md`
 
 The VitePress home page, generated with a `layout: home` frontmatter block, a hero section, and a feature card for every project, synced or local.

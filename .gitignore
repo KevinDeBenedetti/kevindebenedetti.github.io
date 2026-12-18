@@ -11,5 +11,9 @@ synced/
 # Written by scripts/sync-docs.ts, served as /sync-state.json
 public/sync-state.json
 
+# Written by scripts/generate-config.ts on every dev and build
+/docs/index.md
+/docs/projects/index.md
+
 # Claude Code local state (worktrees, launch config)
 .claude/

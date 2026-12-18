@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DocsSource } from '../docs-sources'
+import { readSyncState, type DocsSource } from '../docs-sources'
 import { cloneDocsWithGit, resetSyncDirs, syncDocs, withTempDir, type CloneDocs } from '../sync-docs'
 
 const roots: string[] = []
@@ -73,14 +73,12 @@ describe('sync', () => {
     syncDocs(root, [source('tools'), source('alpha-kit', '', 'develop')], cloneOnePage)
 
     expect(readFileSync(join(root, 'synced/tools/page.md'), 'utf-8')).toBe('# tools\n')
-    expect(JSON.parse(readFileSync(join(root, 'synced/.repos-metadata.json'), 'utf-8'))).toEqual([
-      { slug: 'alpha-kit', title: 'Alpha Kit', description: '', repo: 'owner/alpha-kit', branch: 'develop' },
-      { slug: 'tools', title: 'Tools', description: 'About tools', repo: 'owner/tools', branch: 'main' },
-    ])
-    expect(JSON.parse(readFileSync(join(root, 'public/sync-state.json'), 'utf-8'))).toEqual({
-      'alpha-kit': { sha: 'sha-of-alpha-kit', description: '', branch: 'develop' },
-      tools: { sha: 'sha-of-tools', description: 'About tools', branch: 'main' },
+    expect(readSyncState(root)).toEqual({
+      'alpha-kit': { repo: 'owner/alpha-kit', branch: 'develop', sha: 'sha-of-alpha-kit', description: '' },
+      tools: { repo: 'owner/tools', branch: 'main', sha: 'sha-of-tools', description: 'About tools' },
     })
+    // The sync state is the only record: synced/ holds the docs and nothing else.
+    expect(readdirSync(join(root, 'synced')).sort()).toEqual(['alpha-kit', 'tools'])
   })
 
   it('fails, naming the source, when one cannot be cloned', () => {
@@ -88,7 +86,6 @@ describe('sync', () => {
 
     expect(() => syncDocs(root, [source('tools'), source('broken-one')], cloneOnePage)).toThrow(/broken-one/)
     // Nothing a build could deploy from: the previous site stays online.
-    expect(existsSync(join(root, 'synced/.repos-metadata.json'))).toBe(false)
     expect(existsSync(join(root, 'public/sync-state.json'))).toBe(false)
   })
 })

@@ -1,31 +1,21 @@
 /**
  * Copies the docs/ folder of every docs source into synced/<slug>/ and records
- * what it synced:
- *   - synced/.repos-metadata.json  (read by site-navigation.ts)
- *   - public/sync-state.json       (served with the site, read by check-docs-changes.ts)
+ * what it synced in the sync state, public/sync-state.json: site-navigation.ts
+ * builds the synced projects from it, and it is served with the site for
+ * check-docs-changes.ts.
  *
  * Run: bun scripts/sync-docs.ts
  */
 
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { listDocsSources, serializeSyncState, syncStateOf, type DocsSource } from './docs-sources'
+import { listDocsSources, SYNC_STATE_PATH, writeSyncState, type DocsSource } from './docs-sources'
 import { OWNER } from './github'
-import { titleCase } from './site-navigation'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-
-export interface RepoMetadata {
-  slug: string
-  title: string
-  description: string
-  repo: string
-  /** Default branch of the docs source. */
-  branch: string
-}
 
 function runGit(args: string[]): void {
   const { status } = spawnSync('git', args, { stdio: 'inherit' })
@@ -71,7 +61,7 @@ function cloneWithRetry(cloneUrl: string, cloneDir: string): void {
 export function resetSyncDirs(root: string): void {
   rmSync(join(root, 'synced'), { recursive: true, force: true })
   mkdirSync(join(root, 'synced'), { recursive: true })
-  rmSync(join(root, 'public', 'sync-state.json'), { force: true })
+  rmSync(join(root, SYNC_STATE_PATH), { force: true })
 }
 
 /** Puts the docs/ folder of `source` at `dest`. Throws when it cannot. */
@@ -94,13 +84,12 @@ export function cloneDocsWithGit(tmpDir: string): CloneDocs {
 }
 
 /**
- * Syncs the docs of `sources` into `root`/synced/ and records the result
- * (synced/.repos-metadata.json, public/sync-state.json).
+ * Syncs the docs of `sources` into `root`/synced/ and records the sync state.
  *
  * Throws when a source cannot be cloned, before recording anything: a build
  * that went on would deploy the site without that project.
  */
-export function syncDocs(root: string, sources: DocsSource[], cloneDocs: CloneDocs): RepoMetadata[] {
+export function syncDocs(root: string, sources: DocsSource[], cloneDocs: CloneDocs): void {
   const failed: string[] = []
 
   for (const source of sources) {
@@ -118,22 +107,7 @@ export function syncDocs(root: string, sources: DocsSource[], cloneDocs: CloneDo
     throw new Error(`Could not sync ${failed.join(', ')}: stopping so the site is not deployed without them.`)
   }
 
-  const synced = sources
-    .map((source) => ({
-      slug: source.slug,
-      title: titleCase(source.slug),
-      description: source.description,
-      repo: source.repo,
-      branch: source.branch,
-    }))
-    .sort((a, b) => a.slug.localeCompare(b.slug))
-
-  mkdirSync(join(root, 'synced'), { recursive: true })
-  mkdirSync(join(root, 'public'), { recursive: true })
-  writeFileSync(join(root, 'synced', '.repos-metadata.json'), JSON.stringify(synced, null, 2), 'utf-8')
-  writeFileSync(join(root, 'public', 'sync-state.json'), serializeSyncState(syncStateOf(sources)), 'utf-8')
-
-  return synced
+  writeSyncState(root, sources)
 }
 
 /**
@@ -156,8 +130,9 @@ async function main(): Promise<void> {
   resetSyncDirs(ROOT)
 
   const sources = await listDocsSources(OWNER)
-  const synced = withTempDir((tmpDir) => syncDocs(ROOT, sources, cloneDocsWithGit(tmpDir)))
-  console.log(`Synced ${synced.length} repo(s): ${synced.map((r) => r.slug).join(', ') || '(none)'}`)
+  withTempDir((tmpDir) => syncDocs(ROOT, sources, cloneDocsWithGit(tmpDir)))
+  const slugs = sources.map((source) => source.slug).sort()
+  console.log(`Synced ${slugs.length} repo(s): ${slugs.join(', ') || '(none)'}`)
 }
 
 // Run only as a script: importing this module must not start a sync.

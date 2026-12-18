@@ -1,16 +1,35 @@
 // @vitest-environment node
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   describeChanges,
   listDocsSources,
+  readSyncState,
   serializeSyncState,
   syncStateOf,
+  writeSyncState,
   type DocsSource,
 } from '../docs-sources'
+
+const roots: string[] = []
+
+/** Creates a throwaway repo root holding `files` (path → content). */
+function repo(files: Record<string, string> = {}): string {
+  const root = mkdtempSync(join(tmpdir(), 'docs-sources-'))
+  roots.push(root)
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), content)
+  }
+  return root
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
 function apiRepo(name: string, overrides: Record<string, unknown> = {}) {
@@ -159,25 +178,34 @@ describe('sync state', () => {
     sha,
   })
 
-  it('keeps the sha, description and default branch of each source, keyed by slug', () => {
+  /** A current state entry with the given sha, description and branch (the repository does not matter here). */
+  const synced = (sha: string, description = '', branch = 'main') => ({ repo: 'owner/x', branch, sha, description })
+
+  it('keeps the repository, default branch, sha and description of each source, keyed by slug', () => {
     expect(syncStateOf([source('tools', 'abc', 'Tools'), source('notes', 'def', '', 'develop')])).toEqual({
-      tools: { sha: 'abc', description: 'Tools', branch: 'main' },
-      notes: { sha: 'def', description: '', branch: 'develop' },
+      tools: { repo: 'owner/tools', branch: 'main', sha: 'abc', description: 'Tools' },
+      notes: { repo: 'owner/notes', branch: 'develop', sha: 'def', description: '' },
     })
   })
 
   it('reports a changed default branch, so the edit links get rebuilt', () => {
     const deployed = { tools: { sha: '1', description: '', branch: 'master' } }
-    const current = { tools: { sha: '1', description: '', branch: 'main' } }
+    const current = { tools: synced('1') }
 
     expect(describeChanges(deployed, current)).toEqual(['~ tools (default branch changed)'])
   })
 
   it('reads a deployed state that predates the default branch as up to date for it', () => {
     const deployed = { tools: { sha: '1', description: '' } }
-    const current = { tools: { sha: '1', description: '', branch: 'main' } }
+    const current = { tools: synced('1') }
 
     expect(describeChanges(deployed, current)).toEqual([])
+  })
+
+  it('reads a deployed state that predates the repository as up to date for it', () => {
+    const deployed = { tools: { sha: '1', description: '', branch: 'main' } }
+
+    expect(describeChanges(deployed, { tools: synced('1') })).toEqual([])
   })
 
   it('reports new, removed and updated docs and a changed description', () => {
@@ -188,10 +216,10 @@ describe('sync state', () => {
       same: { sha: '1', description: 'Same' },
     }
     const current = {
-      added: { sha: '9', description: '' },
-      moved: { sha: '2', description: '' },
-      renamed: { sha: '1', description: 'New words' },
-      same: { sha: '1', description: 'Same' },
+      added: synced('9'),
+      moved: synced('2'),
+      renamed: synced('1', 'New words'),
+      same: synced('1', 'Same'),
     }
 
     expect(describeChanges(deployed, current)).toEqual([
@@ -203,21 +231,69 @@ describe('sync state', () => {
   })
 
   it('reports nothing for identical states', () => {
-    const state = { x: { sha: '1', description: '' }, y: { sha: '2', description: '' } }
+    const state = { x: synced('1'), y: synced('2') }
 
     expect(describeChanges(state, structuredClone(state))).toEqual([])
   })
 
   it('serializes a state sorted by slug, so the published file does not depend on listing order', () => {
-    const serialized = serializeSyncState({ zeta: { sha: '2', description: '' }, alpha: { sha: '1', description: '' } })
+    const serialized = serializeSyncState({ zeta: synced('2'), alpha: synced('1') })
 
     expect(Object.keys(JSON.parse(serialized))).toEqual(['alpha', 'zeta'])
     expect(serialized.indexOf('alpha')).toBeLessThan(serialized.indexOf('zeta'))
   })
 
   it('asks for a rebuild when the live site has no state yet', () => {
-    expect(describeChanges(null, { x: { sha: '1', description: '' } })).toEqual([
+    expect(describeChanges(null, { x: synced('1') })).toEqual([
       'No sync-state.json on the live site (rebuild needed)',
     ])
+  })
+})
+
+describe('recorded sync state', () => {
+  const source = (slug: string, branch = 'main'): DocsSource => ({
+    slug,
+    repo: `owner/${slug}`,
+    cloneUrl: '',
+    description: `About ${slug}`,
+    branch,
+    sha: `sha-of-${slug}`,
+  })
+
+  it('reads back what a sync recorded: repository, default branch, sha and description', () => {
+    const root = repo()
+
+    writeSyncState(root, [source('tools'), source('notes', 'develop')])
+
+    expect(readSyncState(root)).toEqual({
+      notes: { repo: 'owner/notes', branch: 'develop', sha: 'sha-of-notes', description: 'About notes' },
+      tools: { repo: 'owner/tools', branch: 'main', sha: 'sha-of-tools', description: 'About tools' },
+    })
+  })
+
+  it('reads no synced docs when nothing was synced', () => {
+    expect(readSyncState(repo())).toEqual({})
+  })
+
+  it('refuses a recorded state it cannot read, rather than build the site without its synced projects', () => {
+    const root = repo({ 'public/sync-state.json': '{ not json' })
+
+    expect(() => readSyncState(root)).toThrow(/public\/sync-state\.json.*bun run generate/)
+  })
+
+  it.each([
+    ['null', 'null'],
+    ['a list', '[]'],
+    ['an entry that is not an object', JSON.stringify({ tools: 'main' })],
+  ])('refuses a recorded state that is %s', (_, content) => {
+    const root = repo({ 'public/sync-state.json': content })
+
+    expect(() => readSyncState(root)).toThrow(/bun run generate/)
+  })
+
+  it('refuses a state recorded before the repository was, so a stale local file is re-synced', () => {
+    const root = repo({ 'public/sync-state.json': JSON.stringify({ tools: { sha: '1', description: '', branch: 'main' } }) })
+
+    expect(() => readSyncState(root)).toThrow(/tools.*bun run generate/)
   })
 })

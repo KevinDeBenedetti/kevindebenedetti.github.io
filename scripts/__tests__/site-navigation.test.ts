@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parse as parseYaml } from 'yaml'
+import type { SyncedSource } from '../docs-sources'
 import { buildSiteNavigation, editLinkPattern, pageDescription } from '../site-navigation'
 
 const roots: string[] = []
@@ -19,16 +20,20 @@ function repo(files: Record<string, string>): string {
   return root
 }
 
-/** The synced-projects file sync-docs.ts leaves behind, for the given slugs. */
+/** The sync state sync-docs.ts records, for the given sources (slug → fields that differ from the defaults). */
+function syncState(sources: Record<string, Partial<SyncedSource>>): Record<string, string> {
+  const state = Object.fromEntries(
+    Object.entries(sources).map(([slug, fields]) => [
+      slug,
+      { repo: `owner/${slug}`, branch: 'main', sha: `sha-of-${slug}`, description: `About ${slug}`, ...fields },
+    ]),
+  )
+  return { 'public/sync-state.json': JSON.stringify(state) }
+}
+
+/** The sync state of a sync of the given slugs, with default fields. */
 function synced(...slugs: string[]): Record<string, string> {
-  const repos = slugs.map((slug) => ({
-    slug,
-    title: `Title of ${slug}`,
-    description: `About ${slug}`,
-    repo: `owner/${slug}`,
-    branch: 'main',
-  }))
-  return { 'synced/.repos-metadata.json': JSON.stringify(repos) }
+  return syncState(Object.fromEntries(slugs.map((slug) => [slug, {}])))
 }
 
 afterEach(() => {
@@ -46,7 +51,7 @@ describe('sidebar of a project', () => {
 
     const { sidebar } = buildSiteNavigation(root)
 
-    const tools = sidebar['/tools/'].find((item) => item.text === 'Title of tools')
+    const tools = sidebar['/tools/'].find((item) => item.text === 'Tools')
     expect(tools?.items).toEqual([
       { text: 'Overview', link: '/tools/' },
       { text: 'From Frontmatter', link: '/tools/a-front' },
@@ -66,7 +71,7 @@ describe('sidebar of a project', () => {
 
     const { sidebar } = buildSiteNavigation(root)
 
-    const tools = sidebar['/tools/'].find((item) => item.text === 'Title of tools')
+    const tools = sidebar['/tools/'].find((item) => item.text === 'Tools')
     expect(tools?.items?.map((item) => item.text)).toEqual([
       'Overview',
       'Real Heading',
@@ -87,7 +92,7 @@ describe('sidebar of a project', () => {
 
     const { sidebar } = buildSiteNavigation(root)
 
-    const tools = sidebar['/tools/'].find((item) => item.text === 'Title of tools')
+    const tools = sidebar['/tools/'].find((item) => item.text === 'Tools')
     expect(tools?.items).toEqual([
       { text: 'Overview', link: '/tools/' },
       { text: 'Alpha', link: '/tools/alpha' },
@@ -109,7 +114,7 @@ describe('sidebar of a project', () => {
 
     const { sidebar } = buildSiteNavigation(root)
 
-    const tools = sidebar['/tools/'].find((item) => item.text === 'Title of tools')
+    const tools = sidebar['/tools/'].find((item) => item.text === 'Tools')
     expect(tools?.items).toEqual([
       { text: 'Overview', link: '/tools/' },
       {
@@ -132,7 +137,7 @@ describe('sidebar of a project', () => {
 
     const { sidebar } = buildSiteNavigation(root)
 
-    const tools = sidebar['/tools/'].find((item) => item.text === 'Title of tools')
+    const tools = sidebar['/tools/'].find((item) => item.text === 'Tools')
     expect(tools?.items).toEqual([
       { text: 'Overview', link: '/tools/' },
       { text: 'Page', link: '/tools/page' },
@@ -194,6 +199,25 @@ describe('projects', () => {
     ])
   })
 
+  it('builds a synced project from the sync state, titled from its slug', () => {
+    const root = repo({
+      ...syncState({ 'web-check': { repo: 'someone/web-check', branch: 'develop', description: 'Checks sites.' } }),
+      'synced/web-check/page.md': '# Page\n',
+    })
+
+    expect(buildSiteNavigation(root).projects).toEqual([
+      {
+        slug: 'web-check',
+        title: 'Web Check',
+        description: 'Checks sites.',
+        repo: 'someone/web-check',
+        branch: 'develop',
+        dir: 'synced/web-check',
+        hasSourceIndex: false,
+      },
+    ])
+  })
+
   it('ignores a synced project whose folder is missing', () => {
     const root = repo({ ...synced('gone', 'here'), 'synced/here/page.md': '# Page\n' })
 
@@ -216,19 +240,19 @@ describe('sidebar across the site', () => {
     expect(Object.keys(sidebar)).toEqual(['/alpha/', '/beta/', '/projects/', '/about/'])
     expect(collapsedBy('/alpha/')).toEqual([
       ['Projects', '/projects/'],
-      ['Title of alpha', false],
-      ['Title of beta', true],
+      ['Alpha', false],
+      ['Beta', true],
     ])
     expect(collapsedBy('/beta/')).toEqual([
       ['Projects', '/projects/'],
-      ['Title of alpha', true],
-      ['Title of beta', false],
+      ['Alpha', true],
+      ['Beta', false],
     ])
     expect(collapsedBy('/projects/')).toEqual(collapsedBy('/about/'))
     expect(collapsedBy('/about/')).toEqual([
       ['Projects', '/projects/'],
-      ['Title of alpha', true],
-      ['Title of beta', true],
+      ['Alpha', true],
+      ['Beta', true],
     ])
     expect(nav).toEqual([
       { text: 'Home', link: '/' },
@@ -250,16 +274,14 @@ describe('generated pages', () => {
 
     expect(pages.map((page) => page.path)).toEqual(['synced/alpha/index.md', 'docs/index.md', 'docs/projects/index.md'])
     const index = pages[0].content
-    expect(index).toContain('---\ntitle: "Title of alpha"\ndescription: "About alpha"\nrepo: owner/alpha\ngenerated: true\n---\n\n# Title of alpha\n')
+    expect(index).toContain('---\ntitle: "Alpha"\ndescription: "About alpha"\nrepo: owner/alpha\ngenerated: true\n---\n\n# Alpha\n')
     expect(index).toContain('href="https://github.com/owner/alpha/tree/main/docs"')
     expect(index).toContain('## Documentation\n\n- [Page](./page.md)\n- [Deep](./guides/deep.md)\n')
   })
 
   it("links the source card to the docs source's default branch", () => {
     const root = repo({
-      'synced/.repos-metadata.json': JSON.stringify([
-        { slug: 'alpha', title: 'Alpha', description: '', repo: 'owner/alpha', branch: 'develop' },
-      ]),
+      ...syncState({ alpha: { description: '', branch: 'develop' } }),
       'synced/alpha/page.md': '# Page\n',
     })
 
@@ -271,9 +293,7 @@ describe('generated pages', () => {
 
   it('escapes a branch name in the source card', () => {
     const root = repo({
-      'synced/.repos-metadata.json': JSON.stringify([
-        { slug: 'alpha', title: 'Alpha', description: '', repo: 'owner/alpha', branch: 'a&"b"' },
-      ]),
+      ...syncState({ alpha: { description: '', branch: 'a&"b"' } }),
       'synced/alpha/page.md': '# Page\n',
     })
 
@@ -297,10 +317,7 @@ describe('generated pages', () => {
 
   it('writes a homepage that stays valid YAML whatever the title and description hold', () => {
     const root = repo({
-      'synced/.repos-metadata.json': JSON.stringify([
-        { slug: 'alpha', title: 'Say "hi"', description: 'CLI: sync tools # fast', repo: 'owner/alpha', branch: 'main' },
-      ]),
-      'synced/alpha/page.md': '# Page\n',
+      'docs/alpha/index.md': "---\nrepo: owner/alpha\ndescription: 'CLI: sync tools # fast'\n---\n\n# Say \"hi\"\n",
     })
 
     const home = buildSiteNavigation(root).pages.find((page) => page.path === 'docs/index.md')!
@@ -326,9 +343,7 @@ describe('generated pages', () => {
 
   it('writes a Projects page with one table row per project, in project order', () => {
     const root = repo({
-      'synced/.repos-metadata.json': JSON.stringify([
-        { slug: 'beta', title: 'Beta', description: 'Pipes | and more', repo: 'owner/beta', branch: 'main' },
-      ]),
+      ...syncState({ beta: { description: 'Pipes | and more' } }),
       'synced/beta/page.md': '# Page\n',
       'docs/hub/index.md': '---\ndescription: The hub.\nrepo: owner/hub\norder: 0\n---\n\n# Hub Docs\n',
     })
@@ -346,9 +361,7 @@ describe('generated pages', () => {
 
   it('keeps Vue syntax and HTML in a description as plain text on generated pages', () => {
     const root = repo({
-      'synced/.repos-metadata.json': JSON.stringify([
-        { slug: 'alpha', title: 'Alpha', description: 'Render {{ name }} in <slot> & more', repo: 'owner/alpha', branch: 'main' },
-      ]),
+      ...syncState({ alpha: { description: 'Render {{ name }} in <slot> & more' } }),
       'synced/alpha/page.md': '# Page\n',
     })
 
@@ -362,17 +375,17 @@ describe('generated pages', () => {
   it('keeps HTML in a title or description as plain text on the homepage cards', () => {
     // VitePress renders a feature's title and details with v-html.
     const root = repo({
-      'synced/.repos-metadata.json': JSON.stringify([
-        { slug: 'alpha', title: 'A <b> & B', description: 'Parse <input> files & more', repo: 'owner/alpha', branch: 'main' },
-      ]),
-      'synced/alpha/page.md': '# Page\n',
+      'docs/alpha/index.md': "---\nrepo: owner/alpha\ndescription: 'Parse <input> files & more'\n---\n\n# A <b> & B\n",
+      ...syncState({ beta: { description: 'Say "hi" to <b> # fast & more' } }),
+      'synced/beta/page.md': '# Page\n',
     })
 
     const home = buildSiteNavigation(root).pages.find((page) => page.path === 'docs/index.md')!
-    const [feature] = parseYaml(home.content.split('---')[1]).features
+    const [local, synced] = parseYaml(home.content.split('---')[1]).features
 
-    expect(feature.title).toBe('A &lt;b&gt; &amp; B')
-    expect(feature.details).toBe('Parse &lt;input&gt; files &amp; more')
+    expect(local.title).toBe('A &lt;b&gt; &amp; B')
+    expect(local.details).toBe('Parse &lt;input&gt; files &amp; more')
+    expect(synced.details).toBe('Say "hi" to &lt;b&gt; # fast &amp; more')
   })
 
   it('gives the same result once its own pages are on disk', () => {
@@ -403,8 +416,8 @@ describe('generated pages', () => {
     expect(home?.content).toContain('      link: /alpha/\n')
     expect(home?.content).toContain(
       'features:\n' +
-        '  - title: "Title of alpha"\n    details: "About alpha"\n    link: /alpha/\n    linkText: View docs\n' +
-        '  - title: "Title of beta"\n    details: "About beta"\n    link: /beta/\n    linkText: View docs\n',
+        '  - title: "Alpha"\n    details: "About alpha"\n    link: /alpha/\n    linkText: View docs\n' +
+        '  - title: "Beta"\n    details: "About beta"\n    link: /beta/\n    linkText: View docs\n',
     )
   })
 })
@@ -468,7 +481,7 @@ describe('page description', () => {
 
   it('describes a project page that sets none from its title and its project', () => {
     expect(pageDescription(projects(), 'tools/setup.md', 'Setup', '')).toBe(
-      'Setup, in the Title of tools documentation: About tools',
+      'Setup, in the Tools documentation: About tools',
     )
   })
 

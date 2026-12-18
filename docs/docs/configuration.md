@@ -4,29 +4,28 @@ title: Configuration
 
 # Configuration
 
-## `synced/.repos-metadata.json`
+## `public/sync-state.json`
 
-Written by `scripts/sync-docs.ts` after each sync. **Do not edit manually** — it is regenerated on every run.
+The sync state: written by `scripts/sync-docs.ts` after each sync, gitignored and served with the site as `/sync-state.json`. **Do not edit manually** — it is regenerated on every run. The site navigation builds the synced projects from it; a project's title is its repository name in Title Case (`web-check` → Web Check). A file it cannot read, or one written before a field below existed, stops the build: run `bun run generate` to sync again.
 
 ```json
-[
-  {
-    "slug": "dotfiles",
-    "title": "Dotfiles",
-    "description": "macOS and Debian dotfiles and setup scripts.",
+{
+  "dotfiles": {
     "repo": "KevinDeBenedetti/dotfiles",
-    "branch": "main"
+    "branch": "main",
+    "sha": "<git tree SHA of docs/>",
+    "description": "macOS and Debian dotfiles and setup scripts."
   }
-]
+}
 ```
 
-| Field         | Description                                                                      |
-| ------------- | -------------------------------------------------------------------------------- |
-| `slug`        | Repository name, used as the `synced/<slug>/` directory name and URL prefix.     |
-| `title`       | Human-readable title derived from the repository name (kebab-case → Title Case). |
-| `description` | GitHub repository description.                                                   |
-| `repo`        | Full `owner/name` slug.                                                          |
-| `branch`      | Default branch of the repository: the source card and edit links point at it.    |
+| Field         | Description                                                                          |
+| ------------- | ------------------------------------------------------------------------------------ |
+| key           | Repository name, used as the `synced/<slug>/` directory name and URL prefix.         |
+| `repo`        | Full `owner/name` slug.                                                              |
+| `branch`      | Default branch of the repository: the source card and edit links point at it.        |
+| `sha`         | Git tree SHA of the repository's `docs/`: the scheduled poll compares it to rebuild. |
+| `description` | GitHub repository description.                                                       |
 
 ## Local project metadata
 

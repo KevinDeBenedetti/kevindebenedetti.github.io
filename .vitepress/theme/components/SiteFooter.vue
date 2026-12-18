@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useData } from 'vitepress'
 import type { DefaultTheme } from 'vitepress'
+import { OWNER_PROFILE_URL } from '../../../scripts/hub'
 
 const { theme, frontmatter } = useData()
 
@@ -44,14 +45,14 @@ const year = new Date().getFullYear()
         <span class="sf__copy">
           © {{ year }}
           <a
-            href="https://github.com/KevinDeBenedetti"
+            :href="OWNER_PROFILE_URL"
             target="_blank"
             rel="noopener"
           >Kevin De Benedetti</a>
         </span>
 
         <a
-          href="https://github.com/KevinDeBenedetti"
+          :href="OWNER_PROFILE_URL"
           target="_blank"
           rel="noopener"
           class="sf__gh"

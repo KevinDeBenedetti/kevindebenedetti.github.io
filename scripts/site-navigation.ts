@@ -14,8 +14,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { readSyncState } from './docs-sources'
-
-const HUB_REPO = 'KevinDeBenedetti/kevindebenedetti.github.io'
+import { HUB_BRANCH, HUB_OWNER, HUB_REPO } from './hub'
 /** Frontmatter field carried by every index page generated here. */
 const GENERATED_MARK = 'generated'
 
@@ -160,7 +159,8 @@ function localProjects(root: string, syncedSlugs: Set<string>): Project[] {
       title,
       description: frontmatterField(frontmatter, 'description') ?? '',
       repo,
-      branch: 'main',
+      // A local project's pages are files of this repository, on its default branch.
+      branch: HUB_BRANCH,
       ...(icon !== undefined ? { icon } : {}),
       ...(Number.isFinite(order) ? { order } : {}),
       dir: `docs/${entry.name}`,
@@ -384,7 +384,7 @@ layout: home
 hero:
   name: "Docs"
   text: "Centralized documentation hub"
-  tagline: All @KevinDeBenedetti open source project docs in one place.
+  tagline: All @${HUB_OWNER} open source project docs in one place.
   image:
     src: /avatar.webp
     alt: Kevin De Benedetti
@@ -480,10 +480,10 @@ export function pageDescription(
 function editLinkFor(
   filePath: string,
   synced: Pick<Project, 'dir' | 'repo' | 'branch' | 'hasSourceIndex'>[],
-  hubRepo: string,
+  hub: { repo: string; branch: string },
 ): string {
   const project = synced.find((p) => filePath.startsWith(`${p.dir}/`))
-  if (!project) return `https://github.com/${hubRepo}/edit/main/${filePath}`
+  if (!project) return `https://github.com/${hub.repo}/edit/${hub.branch}/${filePath}`
 
   const page = filePath.slice(project.dir.length + 1)
   // A generated index page has no source file: point at the docs folder.
@@ -509,6 +509,6 @@ export function editLinkPattern(projects: Project[]): (page: { filePath: string 
     .map(({ dir, repo, branch, hasSourceIndex }) => ({ dir, repo, branch, hasSourceIndex }))
   return new Function(
     'page',
-    `return (${editLinkFor.toString()})(page.filePath, ${JSON.stringify(sources)}, ${JSON.stringify(HUB_REPO)})`,
+    `return (${editLinkFor.toString()})(page.filePath, ${JSON.stringify(sources)}, ${JSON.stringify({ repo: HUB_REPO, branch: HUB_BRANCH })})`,
   ) as (page: { filePath: string }) => string
 }

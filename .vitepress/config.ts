@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 import { analyticsHead } from '../scripts/analytics'
+import { HUB_OWNER, OWNER_PROFILE_URL, SITE_URL } from '../scripts/hub'
 import { buildSiteNavigation, editLinkPattern, pageDescription } from '../scripts/site-navigation'
 import { logql } from './shiki/logql'
 
-const SITE_URL = 'https://kevindebenedetti.github.io'
 // Site title, shown in the nav bar; every page but the homepage is titled
 // "<page> | <SITE_NAME>".
 const SITE_TITLE = "Home"
@@ -12,7 +12,7 @@ const SITE_NAME = "Kevin's Docs"
 // The homepage's <title>, og:title and twitter:title: one descriptive title
 // for search results and link previews.
 const HOME_TITLE = `${SITE_NAME}: developer documentation hub`
-const SITE_DESCRIPTION = 'Centralized developer documentation hub for all @KevinDeBenedetti open source projects.'
+const SITE_DESCRIPTION = `Centralized developer documentation hub for all @${HUB_OWNER} open source projects.`
 const OG_IMAGE = `${SITE_URL}/og-image.png`
 
 // Root of the repository (parent of .vitepress/)
@@ -101,6 +101,7 @@ export default defineConfig({
     // Twitter Card
     ['meta', { name: 'twitter:card',       content: 'summary_large_image' }],
     ['meta', { name: 'twitter:image',      content: OG_IMAGE }],
+    // The X/Twitter handle: a social account of its own, not the GitHub owner (scripts/hub.ts).
     ['meta', { name: 'twitter:creator',    content: '@KevinDeBenedetti' }],
     ['meta', { name: 'twitter:site',       content: '@KevinDeBenedetti' }],
     // Umami, from the UMAMI_* repository variables (Pages build only)
@@ -153,7 +154,7 @@ export default defineConfig({
             '@type': 'Person',
             name: 'Kevin De Benedetti',
             url: SITE_URL,
-            sameAs: ['https://github.com/KevinDeBenedetti'],
+            sameAs: [OWNER_PROFILE_URL],
           },
         }
       : {
@@ -192,7 +193,7 @@ export default defineConfig({
     },
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/KevinDeBenedetti' },
+      { icon: 'github', link: OWNER_PROFILE_URL },
     ],
   },
 

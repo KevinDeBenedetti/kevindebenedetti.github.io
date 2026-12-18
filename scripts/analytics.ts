@@ -7,9 +7,10 @@
  * request), the site has no tracker.
  */
 import type { HeadConfig } from 'vitepress'
+import { SITE_URL } from './hub'
 
 // The tracker runs on the published site only, never on a local preview.
-const SITE_DOMAIN = 'kevindebenedetti.github.io'
+const SITE_DOMAIN = new URL(SITE_URL).host
 
 export function analyticsHead(env: Record<string, string | undefined>): HeadConfig[] {
   const src = env.UMAMI_SCRIPT_URL

@@ -10,6 +10,7 @@
 import { appendFileSync } from 'node:fs'
 import { describeChanges, listDocsSources, syncStateOf, type DeployedSyncState, type DocsSource } from './docs-sources'
 import { githubSettings, type GitHubSettings } from './github'
+import { SITE_URL } from './hub'
 
 /** Whether the live site needs a rebuild, and why, as the poll prints it. */
 export interface PollResult {
@@ -53,7 +54,7 @@ export interface PollSettings {
 export function pollSettings(env: Record<string, string | undefined> = process.env): PollSettings {
   return {
     github: githubSettings(env),
-    siteUrl: env.SITE_URL ?? 'https://kevindebenedetti.github.io',
+    siteUrl: env.SITE_URL ?? SITE_URL,
     outputFile: env.GITHUB_OUTPUT || undefined,
   }
 }

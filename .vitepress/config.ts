@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfigWithTheme } from 'vitepress'
 import { analyticsHead } from '../scripts/analytics'
 import { HUB_OWNER, OWNER_PROFILE_URL, SITE_URL } from '../scripts/hub'
-import { buildSiteNavigation, editLinkPattern, pageDescription } from '../scripts/site-navigation'
+import { buildSiteNavigation, editLinkPattern, pageDescription, pageRoute } from '../scripts/site-navigation'
 import { logql } from './shiki/logql'
 import type { HubThemeConfig } from './theme/theme-config'
 
@@ -29,11 +29,8 @@ export default defineConfigWithTheme<HubThemeConfig>({
   // CLAUDE.md, GLOSSARY.md and docs/adr/ are agent material for this repo,
   // not hub pages (see .agents/domain.md); CHANGELOG.md is release-please's.
   srcExclude: ['README.md', 'TODO.md', 'CHANGELOG.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/adr/**'],
-  rewrites: {
-    'docs/index.md': 'index.md',
-    'docs/:slug/:rest*': ':slug/:rest*',
-    'synced/:slug/:rest*': ':slug/:rest*',
-  },
+  // synced/<slug>/ and docs/<slug>/ are both served at /<slug>/ (scripts/site-navigation.ts).
+  rewrites: pageRoute,
   cleanUrls: true,
   // Off: synced pages have no git history here, and the shallow CI checkout
   // would date every local page from the latest commit.

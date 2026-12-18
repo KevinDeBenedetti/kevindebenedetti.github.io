@@ -121,11 +121,33 @@ function isSourcePage(filePath: string): boolean {
   return frontmatterOf(readFileSync(filePath, 'utf-8'))[GENERATED_MARK] !== true
 }
 
+// ── Folders and URLs ───────────────────────────────────────────────────────
+/** Where the docs of each synced project are cloned: synced/<slug>/. */
+const SYNCED_DIR = 'synced'
+/** This repository's own pages: the homepage (docs/index.md) and docs/<slug>/. */
+const LOCAL_DIR = 'docs'
+
+/**
+ * Where VitePress serves a page, given its path from the repo root: the
+ * `rewrites` of .vitepress/config.ts. A page of synced/ or docs/ loses that
+ * folder, so every project is served at /<slug>/ wherever its pages come
+ * from, and docs/index.md is the homepage. Any other page stays where it is.
+ */
+export function pageRoute(page: string): string {
+  const [top, ...rest] = page.split('/')
+  return (top === SYNCED_DIR || top === LOCAL_DIR) && rest.length > 0 ? rest.join('/') : page
+}
+
+/** URL of a project's overview and prefix of its pages, by pageRoute: the same for synced/<slug>/ and docs/<slug>/. */
+function projectBase(slug: string): string {
+  return `/${pageRoute(`${SYNCED_DIR}/${slug}/`)}`
+}
+
 // ── Projects ───────────────────────────────────────────────────────────────
 function syncedProjects(root: string): Project[] {
   return Object.entries(readSyncState(root))
     .map(([slug, { repo, branch, description }]) => {
-      const dir = `synced/${slug}`
+      const dir = `${SYNCED_DIR}/${slug}`
       return {
         slug,
         title: titleCase(slug),
@@ -141,7 +163,7 @@ function syncedProjects(root: string): Project[] {
 
 /** A folder of docs/ is a local project when its index.md has a `repo:` field and an H1. */
 function localProjects(root: string, syncedSlugs: Set<string>): Project[] {
-  const docsDir = join(root, 'docs')
+  const docsDir = join(root, LOCAL_DIR)
   if (!existsSync(docsDir)) return []
 
   const projects: Project[] = []
@@ -171,7 +193,7 @@ function localProjects(root: string, syncedSlugs: Set<string>): Project[] {
       branch: HUB_BRANCH,
       ...(icon !== undefined ? { icon } : {}),
       ...(Number.isFinite(order) ? { order } : {}),
-      dir: `docs/${entry.name}`,
+      dir: `${LOCAL_DIR}/${entry.name}`,
       // The index page of a local project is regenerated from its own frontmatter.
       hasSourceIndex: false,
     })
@@ -255,7 +277,7 @@ function pagesIn(dir: string, baseLink: string): SidebarItem[] {
  * when the source has none), so "Overview" leads even before it is on disk.
  */
 function projectPages(root: string, project: Project): SidebarItem[] {
-  const base = `/${project.slug}/`
+  const base = projectBase(project.slug)
   const items = pagesIn(join(root, project.dir), base)
   return items[0]?.link === base ? items : [{ text: 'Overview', link: base }, ...items]
 }
@@ -265,7 +287,7 @@ function buildSidebar(
   pagesBySlug: Map<string, SidebarItem[]>,
 ): Record<string, SidebarItem[]> {
   const allProjects = (current?: string): SidebarItem[] => [
-    { text: 'Projects', link: '/projects/' },
+    { text: 'Projects', link: projectBase('projects') },
     ...projects.map((project) => ({
       text: project.title,
       collapsed: project.slug !== current,
@@ -274,9 +296,9 @@ function buildSidebar(
   ]
 
   const sidebar: Record<string, SidebarItem[]> = {}
-  for (const project of projects) sidebar[`/${project.slug}/`] = allProjects(project.slug)
-  sidebar['/projects/'] = allProjects()
-  sidebar['/about/'] = allProjects()
+  for (const project of projects) sidebar[projectBase(project.slug)] = allProjects(project.slug)
+  sidebar[projectBase('projects')] = allProjects()
+  sidebar[projectBase('about')] = allProjects()
   return sidebar
 }
 
@@ -328,7 +350,7 @@ function linkedPages(items: SidebarItem[]): SidebarItem[] {
 }
 
 function projectIndexPage(project: Project, pages: SidebarItem[]): GeneratedPage {
-  const base = `/${project.slug}/`
+  const base = projectBase(project.slug)
   const pageLinks = linkedPages(pages)
     .filter((item) => item.link !== base)
     .map((item) => {
@@ -382,7 +404,7 @@ function homePage(projects: Project[]): GeneratedPage {
     )
     .join('\n')
 
-  const firstLink = projects.length > 0 ? `/${projects[0].slug}/` : '/'
+  const firstLink = projects.length > 0 ? projectBase(projects[0].slug) : '/'
 
   const content = `---
 # ⚠️ GENERATED — do not edit manually.
@@ -406,7 +428,7 @@ ${features}
 ---
 `
 
-  return { path: 'docs/index.md', content }
+  return { path: `${LOCAL_DIR}/index.md`, content }
 }
 
 function projectsPage(projects: Project[]): GeneratedPage {
@@ -435,7 +457,7 @@ Explore the complete collection of open-source projects and resources.
 ${rows}
 `
 
-  return { path: 'docs/projects/index.md', content }
+  return { path: `${LOCAL_DIR}/projects/index.md`, content }
 }
 
 // ── Interface ──────────────────────────────────────────────────────────────
@@ -448,9 +470,9 @@ export function buildSiteNavigation(root: string): SiteNavigation {
     projects,
     nav: [
       { text: 'Home', link: '/' },
-      { text: 'About', link: '/about/' },
+      { text: 'About', link: projectBase('about') },
     ],
-    projectLinks: projects.map((p) => ({ text: p.title, link: `/${p.slug}/` })),
+    projectLinks: projects.map((p) => ({ text: p.title, link: projectBase(p.slug) })),
     sidebar: buildSidebar(projects, pagesBySlug),
     pages: [
       ...projects
@@ -476,7 +498,7 @@ export function pageDescription(
   description: string,
 ): string | undefined {
   if (description) return description
-  const project = projects.find((p) => relativePath.startsWith(`${p.slug}/`))
+  const project = projects.find((p) => `/${relativePath}`.startsWith(projectBase(p.slug)))
   if (!project) return undefined
   const context = `${title}, in the ${project.title} documentation`
   return project.description ? `${context}: ${project.description}` : `${context}.`
@@ -514,7 +536,7 @@ function editLinkFor(
 export function editLinkPattern(projects: Project[]): (page: { filePath: string }) => string {
   // Only synced pages live elsewhere; a local project's pages are files of this repo.
   const sources = projects
-    .filter((project) => project.dir.startsWith('synced/'))
+    .filter((project) => project.dir.startsWith(`${SYNCED_DIR}/`))
     .map(({ dir, repo, branch, hasSourceIndex }) => ({ dir, repo, branch, hasSourceIndex }))
   return new Function(
     'page',

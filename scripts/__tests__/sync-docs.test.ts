@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readSyncState, type DocsSource } from '../docs-sources'
-import { cloneDocsWithGit, resetSyncDirs, syncDocs, withTempDir, type CloneDocs } from '../sync-docs'
+import { cloneDocsWithGit, PermanentCloneError, syncDocsSources, type CloneDocs } from '../sync-docs'
 
 const roots: string[] = []
 
@@ -21,31 +21,8 @@ function repo(files: Record<string, string>): string {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
-})
-
-describe('sync reset', () => {
-  it('empties synced/, drops the recorded state and leaves everything under docs/ alone', () => {
-    const root = repo({
-      'docs/adr/0001-example.md': '# Decision\n',
-      'docs/docs/index.md': '# Hub\n',
-      'docs/index.md': '# Home\n',
-      'synced/old-project/page.md': '# Old\n',
-      'public/sync-state.json': '{}',
-      'public/robots.txt': '',
-    })
-
-    resetSyncDirs(root)
-
-    expect(existsSync(join(root, 'docs/adr/0001-example.md'))).toBe(true)
-    expect(existsSync(join(root, 'docs/docs/index.md'))).toBe(true)
-    expect(existsSync(join(root, 'docs/index.md'))).toBe(true)
-    expect(existsSync(join(root, 'synced/old-project'))).toBe(false)
-    expect(existsSync(join(root, 'synced'))).toBe(true)
-    // A stale state must not survive a sync that fails later.
-    expect(existsSync(join(root, 'public/sync-state.json'))).toBe(false)
-    expect(existsSync(join(root, 'public/robots.txt'))).toBe(true)
-  })
 })
 
 function source(slug: string, description = `About ${slug}`, branch = 'main'): DocsSource {
@@ -59,18 +36,23 @@ function source(slug: string, description = `About ${slug}`, branch = 'main'): D
   }
 }
 
-/** Stands in for the git clone: writes one page, or fails as the test says. */
-const cloneOnePage: CloneDocs = (docsSource, dest) => {
+/** Makes a stand-in for the git clone: it writes one page, or fails as the test says. */
+const inMemoryClone = (): CloneDocs => (docsSource, dest) => {
   if (docsSource.slug.startsWith('broken')) throw new Error('clone failed')
   mkdirSync(dest, { recursive: true })
   writeFileSync(join(dest, 'page.md'), `# ${docsSource.slug}\n`)
 }
 
+/** Syncs `sources` into `root` with the in-memory clone, unless the test passes another. */
+function sync(root: string, sources: DocsSource[], cloneIn: (workDir: string) => CloneDocs = inMemoryClone) {
+  return syncDocsSources({ root, listSources: async () => sources, cloneIn, retryDelayMs: 0 })
+}
+
 describe('sync', () => {
-  it('copies the docs of each source and records what it synced', () => {
+  it('copies the docs of each source and records what it synced', async () => {
     const root = repo({ 'public/robots.txt': '' })
 
-    syncDocs(root, [source('tools'), source('alpha-kit', '', 'develop')], cloneOnePage)
+    await sync(root, [source('tools'), source('alpha-kit', '', 'develop')])
 
     expect(readFileSync(join(root, 'synced/tools/page.md'), 'utf-8')).toBe('# tools\n')
     expect(readSyncState(root)).toEqual({
@@ -81,12 +63,94 @@ describe('sync', () => {
     expect(readdirSync(join(root, 'synced')).sort()).toEqual(['alpha-kit', 'tools'])
   })
 
-  it('fails, naming the source, when one cannot be cloned', () => {
-    const root = repo({ 'public/robots.txt': '' })
+  it('replaces the previous sync and leaves everything under docs/ alone', async () => {
+    const root = repo({
+      'docs/adr/0001-example.md': '# Decision\n',
+      'docs/docs/index.md': '# Hub\n',
+      'synced/old-project/page.md': '# Old\n',
+      'public/sync-state.json': '{}',
+      'public/robots.txt': '',
+    })
 
-    expect(() => syncDocs(root, [source('tools'), source('broken-one')], cloneOnePage)).toThrow(/broken-one/)
+    await sync(root, [source('tools')])
+
+    expect(readdirSync(join(root, 'synced')), 'the old project is gone, the new one stays').toEqual(['tools'])
+    expect(Object.keys(readSyncState(root))).toEqual(['tools'])
+    expect(existsSync(join(root, 'docs/adr/0001-example.md'))).toBe(true)
+    expect(existsSync(join(root, 'docs/docs/index.md'))).toBe(true)
+    expect(existsSync(join(root, 'public/robots.txt'))).toBe(true)
+  })
+
+  it('drops the previous sync before listing the docs sources, so a failed listing leaves nothing to deploy', async () => {
+    const root = repo({ 'synced/old-project/page.md': '# Old\n', 'public/sync-state.json': '{}' })
+    const listSources = async (): Promise<DocsSource[]> => {
+      throw new Error('GitHub API unreachable')
+    }
+
+    await expect(syncDocsSources({ root, listSources, cloneIn: inMemoryClone })).rejects.toThrow('GitHub API unreachable')
+    expect(readdirSync(join(root, 'synced'))).toEqual([])
+    expect(existsSync(join(root, 'public/sync-state.json'))).toBe(false)
+  })
+
+  it('retries a clone that fails, from an empty folder each time', async () => {
+    const root = repo({})
+    let attempts = 0
+    const flaky = (): CloneDocs => (docsSource, dest) => {
+      attempts += 1
+      mkdirSync(dest, { recursive: true })
+      writeFileSync(join(dest, `attempt-${attempts}.md`), '# Try\n')
+      if (attempts === 1) throw new Error('shallow.lock race')
+    }
+
+    await sync(root, [source('tools')], flaky)
+
+    expect(attempts).toBe(2)
+    expect(readdirSync(join(root, 'synced/tools')), 'nothing left from the failed attempt').toEqual(['attempt-2.md'])
+  })
+
+  it('fails, naming the source, after three failed attempts, and records nothing', async () => {
+    const root = repo({ 'public/robots.txt': '' })
+    const attempts: string[] = []
+    const failing = (): CloneDocs => (docsSource, dest) => {
+      attempts.push(docsSource.slug)
+      inMemoryClone()(docsSource, dest)
+    }
+
+    await expect(sync(root, [source('tools'), source('broken-one')], failing)).rejects.toThrow(/broken-one/)
+    expect(attempts).toEqual(['tools', 'broken-one', 'broken-one', 'broken-one'])
     // Nothing a build could deploy from: the previous site stays online.
     expect(existsSync(join(root, 'public/sync-state.json'))).toBe(false)
+  })
+
+  it('does not retry a failure another attempt cannot fix, and says why the source failed', async () => {
+    let attempts = 0
+    const noDocs = (): CloneDocs => () => {
+      attempts += 1
+      throw new PermanentCloneError('no docs/ folder in the clone of owner/tools')
+    }
+
+    await expect(sync(repo({}), [source('tools')], noDocs)).rejects.toThrow(
+      'Could not sync tools (no docs/ folder in the clone of owner/tools)',
+    )
+    expect(attempts).toBe(1)
+  })
+
+  it('clones in a temp folder under the system temp folder, removed afterwards, even when the sync fails', async () => {
+    const [done, failing] = [repo({}), repo({})]
+    // A system temp folder of this test's own, so no other process shares it.
+    const systemTemp = repo({})
+    vi.stubEnv('TMPDIR', systemTemp)
+    const workDirs: string[] = []
+    const recordWorkDir = (workDir: string): CloneDocs => {
+      workDirs.push(workDir)
+      return inMemoryClone()
+    }
+
+    await sync(done, [source('tools')], recordWorkDir)
+    await expect(sync(failing, [source('broken-one')], recordWorkDir)).rejects.toThrow(/broken-one/)
+
+    expect(workDirs.map((dir) => dirname(dir))).toEqual([systemTemp, systemTemp])
+    expect(readdirSync(systemTemp), 'every temp folder is removed').toEqual([])
   })
 })
 
@@ -133,37 +197,26 @@ describe('git clone of a docs source', () => {
     expect(existsSync(join(root, 'clones/tools')), 'the temporary clone is removed').toBe(false)
   })
 
-  it('clones under the system temp folder, never in the repository, and removes the clone', () => {
+  it('syncs through the real clone under the system temp folder, never in the repository', async () => {
     const src = sourceRepo({ 'docs/page.md': '# Page\n' })
     const root = repo({})
     // A system temp folder of this test's own, so no other process shares it.
     const systemTemp = repo({})
     vi.stubEnv('TMPDIR', systemTemp)
-    const clonedIn: string[] = []
-    const cloneWithGit = (dir: string): CloneDocs => (docsSource, dest) => {
-      clonedIn.push(dir)
-      cloneDocsWithGit(dir)(docsSource, dest)
-    }
 
-    withTempDir((dir) => syncDocs(root, [{ ...source('tools'), cloneUrl: `file://${src}` }], cloneWithGit(dir)))
+    await sync(root, [{ ...source('tools'), cloneUrl: `file://${src}` }], cloneDocsWithGit)
 
     expect(readFileSync(join(root, 'synced/tools/page.md'), 'utf-8')).toBe('# Page\n')
     expect(readdirSync(root).sort(), 'nothing else written in the repository').toEqual(['public', 'synced'])
-    expect(clonedIn).toHaveLength(1)
-    expect(dirname(clonedIn[0])).toBe(systemTemp)
     expect(readdirSync(systemTemp), 'the temp folder is removed').toEqual([])
   })
 
-  it('removes its temp folder when the sync fails', () => {
-    const systemTemp = repo({})
-    vi.stubEnv('TMPDIR', systemTemp)
+  it('fails a source whose default branch has no docs/ folder', async () => {
+    const src = sourceRepo({ 'README.md': '# Readme\n' })
 
-    expect(() =>
-      withTempDir(() => {
-        throw new Error('clone failed')
-      }),
-    ).toThrow('clone failed')
-    expect(readdirSync(systemTemp)).toEqual([])
+    await expect(sync(repo({}), [{ ...source('tools'), cloneUrl: `file://${src}` }], cloneDocsWithGit)).rejects.toThrow(
+      'Could not sync tools (no docs/ folder in the clone of owner/tools)',
+    )
   })
 
   it("installs nothing from git's template directory", () => {

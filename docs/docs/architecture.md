@@ -33,15 +33,15 @@ GitHub repos (public)
 
 **Entry point:** `scripts/sync-docs.ts`
 
-1. Asks `scripts/docs-sources.ts` for the **docs sources**: the public repositories that are not archived, disabled, or forks and have a root `docs/` folder, each with the git tree SHA of that folder (read through the GitHub REST API). This repository itself is skipped.
-2. For each source, performs a `git clone --template= --depth=1 --filter=blob:none --sparse` (the empty template copies no sample hooks into the throwaway clone), checks out only the `docs/` directory, and copies it to `synced/<repo-name>/`.
-3. Stops with an error if a source cannot be cloned, before writing the files below: the build fails and the previous site stays online, instead of a deploy without that project.
-4. Writes the sync state, `public/sync-state.json`: for each synced project, its `owner/name` repository, its default branch (which the source card and edit links point at), the git tree SHA of its `docs/` and its description (see [Configuration](./configuration.md#public-sync-state-json)). The site navigation builds the synced projects from it, and it ships with the site at `/sync-state.json`, which lets the scheduled poll know what the live site was built from.
-5. Deletes the temporary clones. They are made in a fresh folder under the system temp folder, never inside this repository: a clone writes `.git/config` and `.git/hooks/`, which some environments (an agent sandbox) refuse inside a project.
+One function, `syncDocsSources`, runs these steps in this order; `main()` only gives it the repository root, the docs source listing and the git clone. Its tests (`scripts/__tests__/sync-docs.test.ts`) run it with an in-memory clone and with the real git clone over `file://` repositories.
+
+1. Drops the previous sync: empties `synced/` and removes `public/sync-state.json`, so a sync that fails at any later step leaves nothing a build could deploy from. Nothing under `docs/` is touched: it holds content committed directly to this repository.
+2. Asks `scripts/docs-sources.ts` for the **docs sources**: the public repositories that are not archived, disabled, or forks and have a root `docs/` folder, each with the git tree SHA of that folder (read through the GitHub REST API). This repository itself is skipped.
+3. For each source, performs a `git clone --template= --depth=1 --filter=blob:none --sparse` (the empty template copies no sample hooks into the throwaway clone), checks out only the `docs/` directory, and copies it to `synced/<repo-name>/`. A clone that fails is tried again, up to three attempts, from an empty `synced/<repo-name>/` each time; a source whose default branch has no `docs/` folder is not, since another attempt cannot fix it. The clones are made in a fresh folder under the system temp folder, never inside this repository (a clone writes `.git/config` and `.git/hooks/`, which some environments, an agent sandbox, refuse inside a project), and that folder is removed afterwards, also when the sync fails.
+4. Stops with an error if a source still cannot be cloned, before writing the sync state: the build fails and the previous site stays online, instead of a deploy without that project.
+5. Writes the sync state, `public/sync-state.json`: for each synced project, its `owner/name` repository, its default branch (which the source card and edit links point at), the git tree SHA of its `docs/` and its description (see [Configuration](./configuration.md#public-sync-state-json)). The site navigation builds the synced projects from it, and it ships with the site at `/sync-state.json`, which lets the scheduled poll know what the live site was built from.
 
 The scheduled poll gets the current state from the same `scripts/docs-sources.ts` listing, so the sync and the poll cannot disagree on what a repository's state is.
-
-A sync reset empties `synced/` and removes the previous `public/sync-state.json`. Nothing under `docs/` is touched: it holds content committed directly to this repository.
 
 ## Generate step
 

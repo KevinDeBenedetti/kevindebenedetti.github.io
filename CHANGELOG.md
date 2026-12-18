@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/compare/v0.4.0...v0.4.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **theme:** list the projects in the site footer and drop unused components ([75cde26](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/commit/75cde26a4f5247e4755a1d3d78a4b84f1240ea5a)), closes [#178](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/issues/178)
+
 ## [0.4.0](https://github.com/KevinDeBenedetti/kevindebenedetti.github.io/compare/v0.3.2...v0.4.0) (2026-12-11)
 
 

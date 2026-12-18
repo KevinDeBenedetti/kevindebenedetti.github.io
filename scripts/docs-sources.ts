@@ -12,7 +12,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { API_URL, apiError, fetchPublicRepos, githubHeaders } from './github'
+import { apiError, fetchPublicRepos, githubHeaders, type GitHubSettings } from './github'
 
 /** Repositories never synced: their docs are written in this repository. */
 const EXCLUDED_REPOS = new Set(['kevindebenedetti.github.io'])
@@ -62,13 +62,13 @@ interface ContentEntry {
   sha: string
 }
 
-/** Public, active, non-fork repositories of `owner` that have a docs/ folder. */
-export async function listDocsSources(owner: string): Promise<DocsSource[]> {
-  const repos = (await fetchPublicRepos(owner)).filter((repo) => !EXCLUDED_REPOS.has(repo.name))
+/** Public, active, non-fork repositories of `github.owner` that have a docs/ folder. */
+export async function listDocsSources(github: GitHubSettings): Promise<DocsSource[]> {
+  const repos = (await fetchPublicRepos(github)).filter((repo) => !EXCLUDED_REPOS.has(repo.name))
   const sources: DocsSource[] = []
 
   for (const repo of repos) {
-    const response = await fetch(`${API_URL}/repos/${repo.full_name}/contents`, { headers: githubHeaders() })
+    const response = await fetch(`${github.apiUrl}/repos/${repo.full_name}/contents`, { headers: githubHeaders() })
 
     // 404: empty repository, nothing to publish.
     if (response.status === 404) continue

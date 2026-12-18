@@ -157,6 +157,8 @@ Source repositories do not notify the hub. Instead, `.github/workflows/docs-poll
 1. `scripts/check-docs-changes.ts` lists the docs sources (`scripts/docs-sources.ts`) and compares their state with the live `/sync-state.json`.
 2. If anything differs — updated docs, a new or removed project, a changed description or default branch — it triggers `ci-cd.yml` with `workflow_dispatch`, which re-syncs and redeploys.
 
+The comparison, the reading of the live state and the `changed=true|false` line the workflow compares against are covered by `scripts/__tests__/check-docs-changes.test.ts`. The script reads `GITHUB_OWNER`, `GITHUB_API_URL` and `SITE_URL` when it runs, never when a module is imported (see [Configuration](./configuration.md)).
+
 Only public data is read and `GITHUB_TOKEN` is allowed to trigger `workflow_dispatch`, so no GitHub App or secret is needed. Upstream changes show up within 12 hours; run **CI/CD** manually to publish sooner.
 
 GitHub disables scheduled workflows in public repositories after 60 days without activity. If the poll stops running, re-enable it from the Actions tab.

@@ -46,10 +46,14 @@ function apiRepo(name: string, overrides: Record<string, unknown> = {}) {
   }
 }
 
-/** Answers GitHub API calls from `routes` (URL path → JSON body, or a status). */
+/** The GitHub the tests list from: an API at a host of their own. */
+const github = { owner: 'owner', apiUrl: 'https://api.example.com' }
+
+/** Answers GitHub API calls from `routes` (URL path → JSON body, or a status), on `github.apiUrl` only. */
 function stubGitHub(routes: Record<string, unknown>): void {
   vi.stubGlobal('fetch', async (input: string | URL) => {
-    const { pathname } = new URL(String(input))
+    const { origin, pathname } = new URL(String(input))
+    if (origin !== github.apiUrl) return new Response('', { status: 500, statusText: `wrong API host ${origin}` })
     const body = routes[pathname]
     if (typeof body === 'number') return new Response('', { status: body })
     if (body === undefined) return new Response('', { status: 500, statusText: `unexpected ${pathname}` })
@@ -79,7 +83,7 @@ describe('docs sources', () => {
       '/repos/owner/quiet/contents': [{ name: 'docs', type: 'dir', sha: 'sha-quiet' }],
     })
 
-    expect(await listDocsSources('owner')).toEqual<DocsSource[]>([
+    expect(await listDocsSources(github)).toEqual<DocsSource[]>([
       {
         slug: 'tools',
         repo: 'owner/tools',
@@ -116,7 +120,7 @@ describe('docs sources', () => {
       return new Response('', { status: 404 })
     })
 
-    const sources = await listDocsSources('owner')
+    const sources = await listDocsSources(github)
 
     expect(sources.map((s) => s.slug)).toEqual(['repo-000', 'last'])
     expect(listPages).toEqual(['1', '2'])
@@ -125,7 +129,7 @@ describe('docs sources', () => {
   it('fails when GitHub does not answer for a repository', async () => {
     stubGitHub({ '/users/owner/repos': [apiRepo('tools')], '/repos/owner/tools/contents': 503 })
 
-    await expect(listDocsSources('owner')).rejects.toThrow(/owner\/tools.*503/)
+    await expect(listDocsSources(github)).rejects.toThrow(/owner\/tools.*503/)
   })
 
   describe('when the rate limit is spent', () => {
@@ -145,7 +149,7 @@ describe('docs sources', () => {
       vi.stubEnv('GITHUB_TOKEN', '')
       stubRateLimited(status)
 
-      const error = listDocsSources('owner')
+      const error = listDocsSources(github)
       await expect(error).rejects.toThrow(/owner\/tools.*rate limit.*2026-01-01T12:30:00/)
       await expect(error).rejects.toThrow(/set GITHUB_TOKEN/)
     })
@@ -154,7 +158,7 @@ describe('docs sources', () => {
       vi.stubEnv('GITHUB_TOKEN', 'test-token')
       stubRateLimited(403)
 
-      const error = listDocsSources('owner')
+      const error = listDocsSources(github)
       await expect(error).rejects.toThrow(/rate limit/)
       await expect(error).rejects.not.toThrow(/set GITHUB_TOKEN/)
     })
@@ -163,7 +167,7 @@ describe('docs sources', () => {
       vi.stubEnv('GITHUB_TOKEN', '')
       stubRateLimited(403, { 'x-ratelimit-remaining': '42', 'retry-after': '60' })
 
-      await expect(listDocsSources('owner')).rejects.toThrow(/rate limit spent.*set GITHUB_TOKEN/)
+      await expect(listDocsSources(github)).rejects.toThrow(/rate limit spent.*set GITHUB_TOKEN/)
     })
   })
 })

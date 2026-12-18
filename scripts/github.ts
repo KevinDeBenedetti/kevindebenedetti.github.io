@@ -1,5 +1,20 @@
-export const OWNER = process.env.GITHUB_OWNER ?? 'KevinDeBenedetti'
-export const API_URL = process.env.GITHUB_API_URL ?? 'https://api.github.com'
+/** Whose repositories to read, and from which GitHub API. */
+export interface GitHubSettings {
+  owner: string
+  /** API base URL: `https://api.github.com`, or a GitHub Enterprise one. */
+  apiUrl: string
+}
+
+/**
+ * The settings from `env` (GITHUB_OWNER, GITHUB_API_URL), with their defaults.
+ * Read by a script's main(), never at import, so a test passes its own.
+ */
+export function githubSettings(env: Record<string, string | undefined> = process.env): GitHubSettings {
+  return {
+    owner: env.GITHUB_OWNER ?? 'KevinDeBenedetti',
+    apiUrl: env.GITHUB_API_URL ?? 'https://api.github.com',
+  }
+}
 
 export interface GitHubRepo {
   name: string
@@ -48,12 +63,12 @@ export function apiError(response: Response, subject: string): Error {
 }
 
 /** Public, active, non-fork repos of `owner`. */
-export async function fetchPublicRepos(owner: string): Promise<GitHubRepo[]> {
+export async function fetchPublicRepos({ owner, apiUrl }: GitHubSettings): Promise<GitHubRepo[]> {
   const repos: GitHubRepo[] = []
 
   for (let page = 1; ; page += 1) {
     const response = await fetch(
-      `${API_URL}/users/${owner}/repos?type=public&sort=updated&per_page=100&page=${page}`,
+      `${apiUrl}/users/${owner}/repos?type=public&sort=updated&per_page=100&page=${page}`,
       { headers: githubHeaders() },
     )
 

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listDocsSources, SYNC_STATE_PATH, writeSyncState, type DocsSource } from './docs-sources'
-import { OWNER } from './github'
+import { githubSettings } from './github'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -144,10 +144,11 @@ export function cloneDocsWithGit(workDir: string): CloneDocs {
 }
 
 async function main(): Promise<void> {
-  console.log(`Syncing docs for public repos owned by ${OWNER}`)
+  const github = githubSettings()
+  console.log(`Syncing docs for public repos owned by ${github.owner}`)
   const sources = await syncDocsSources({
     root: ROOT,
-    listSources: () => listDocsSources(OWNER),
+    listSources: () => listDocsSources(github),
     cloneIn: cloneDocsWithGit,
   })
   const slugs = sources.map((source) => source.slug).sort()

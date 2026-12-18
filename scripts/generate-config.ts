@@ -17,11 +17,16 @@ import { buildSiteNavigation } from './site-navigation'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
-const { projects, pages } = buildSiteNavigation(ROOT)
-console.log(`Found ${projects.length} project(s): ${projects.map((p) => p.slug).join(', ') || '(none)'}`)
+function main(): void {
+  const { projects, pages } = buildSiteNavigation(ROOT)
+  console.log(`Found ${projects.length} project(s): ${projects.map((p) => p.slug).join(', ') || '(none)'}`)
 
-for (const page of pages) {
-  mkdirSync(dirname(join(ROOT, page.path)), { recursive: true })
-  writeFileSync(join(ROOT, page.path), page.content, 'utf-8')
-  console.log(`✓ ${page.path} written`)
+  for (const page of pages) {
+    mkdirSync(dirname(join(ROOT, page.path)), { recursive: true })
+    writeFileSync(join(ROOT, page.path), page.content, 'utf-8')
+    console.log(`✓ ${page.path} written`)
+  }
 }
+
+// Run only as a script: importing this module must not write pages.
+if (import.meta.main) main()

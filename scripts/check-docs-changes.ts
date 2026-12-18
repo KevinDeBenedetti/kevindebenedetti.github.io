@@ -4,15 +4,36 @@
  * Prints the differences and sets `changed=true|false` in $GITHUB_OUTPUT.
  *
  * Only reads public data: GITHUB_TOKEN is optional and just raises rate limits.
+ *
+ * Run: bun scripts/check-docs-changes.ts
  */
 import { appendFileSync } from 'node:fs'
-import { describeChanges, listDocsSources, syncStateOf, type DeployedSyncState } from './docs-sources'
-import { OWNER } from './github'
+import { describeChanges, listDocsSources, syncStateOf, type DeployedSyncState, type DocsSource } from './docs-sources'
+import { githubSettings, type GitHubSettings } from './github'
 
-const SITE_URL = process.env.SITE_URL ?? 'https://kevindebenedetti.github.io'
+/** Whether the live site needs a rebuild, and why, as the poll prints it. */
+export interface PollResult {
+  changed: boolean
+  report: string
+}
 
-async function fetchDeployedState(): Promise<DeployedSyncState | null> {
-  const response = await fetch(`${SITE_URL}/sync-state.json`, { cache: 'no-store' })
+/** Compares the current docs `sources` with the state the live site was built from (null: none). */
+export function compareWithLiveSite(sources: DocsSource[], deployed: DeployedSyncState | null): PollResult {
+  const changes = describeChanges(deployed, syncStateOf(sources))
+  return {
+    changed: changes.length > 0,
+    report: changes.length > 0 ? changes.join('\n') : 'Docs are up to date.',
+  }
+}
+
+/** The step output docs-poll.yml reads (`steps.check.outputs.changed`). */
+export function githubOutput({ changed }: PollResult): string {
+  return `changed=${changed}\n`
+}
+
+/** The sync state the site at `siteUrl` was built from; null when it has none. */
+export async function fetchDeployedState(siteUrl: string): Promise<DeployedSyncState | null> {
+  const response = await fetch(`${siteUrl}/sync-state.json`, { cache: 'no-store' })
   if (response.status === 404) return null
   if (!response.ok) {
     throw new Error(`Failed to fetch deployed sync state: ${response.status} ${response.statusText}`)
@@ -20,16 +41,32 @@ async function fetchDeployedState(): Promise<DeployedSyncState | null> {
   return (await response.json()) as DeployedSyncState
 }
 
-async function main(): Promise<void> {
-  const [sources, deployed] = await Promise.all([listDocsSources(OWNER), fetchDeployedState()])
+export interface PollSettings {
+  github: GitHubSettings
+  /** The live site, whose /sync-state.json records what it was built from. */
+  siteUrl: string
+  /** The step output file ($GITHUB_OUTPUT) to append `changed=` to; none outside a workflow. */
+  outputFile?: string
+}
 
-  const changes = describeChanges(deployed, syncStateOf(sources))
-  console.log(changes.length > 0 ? changes.join('\n') : 'Docs are up to date.')
-
-  if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changes.length > 0}\n`)
+/** The settings from `env` (GITHUB_OWNER, GITHUB_API_URL, SITE_URL, GITHUB_OUTPUT), with their defaults. */
+export function pollSettings(env: Record<string, string | undefined> = process.env): PollSettings {
+  return {
+    github: githubSettings(env),
+    siteUrl: env.SITE_URL ?? 'https://kevindebenedetti.github.io',
+    outputFile: env.GITHUB_OUTPUT || undefined,
   }
 }
 
+/** Compares the docs sources with the live site, prints why, and writes the step output. */
+export async function checkDocs({ github, siteUrl, outputFile }: PollSettings): Promise<PollResult> {
+  const [sources, deployed] = await Promise.all([listDocsSources(github), fetchDeployedState(siteUrl)])
+
+  const result = compareWithLiveSite(sources, deployed)
+  console.log(result.report)
+  if (outputFile) appendFileSync(outputFile, githubOutput(result))
+  return result
+}
+
 // Run only as a script: importing this module must not call GitHub.
-if (import.meta.main) await main()
+if (import.meta.main) await checkDocs(pollSettings())

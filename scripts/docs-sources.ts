@@ -1,13 +1,17 @@
 /**
- * Docs sources: the repositories whose docs/ folder the hub publishes, and
- * the state of that folder. The sync (sync-docs.ts) clones what this lists;
- * the scheduled poll (check-docs-changes.ts) compares what this lists with
- * what the live site was built from. Both get the state from here, so they
- * cannot disagree on it.
+ * Docs sources: the repositories whose docs/ folder the hub publishes, the
+ * state of that folder, and the sync state that records it. The sync
+ * (sync-docs.ts) clones what this lists and records it here; the site
+ * navigation (site-navigation.ts) reads the synced projects back from that
+ * record; the scheduled poll (check-docs-changes.ts) compares what this lists
+ * with what the live site was built from. All get the state from here, so
+ * they cannot disagree on it.
  *
  * No dependency outside this folder: the poll runs it without `bun install`.
  */
 
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { API_URL, apiError, fetchPublicRepos, githubHeaders } from './github'
 
 /** Repositories never synced: their docs are written in this repository. */
@@ -26,12 +30,31 @@ export interface DocsSource {
   sha: string
 }
 
+/** What a sync pulled in from one docs source. */
+export interface SyncedSource {
+  /** `owner/name`. */
+  repo: string
+  /** Default branch: what the edit links and the source card point at. */
+  branch: string
+  sha: string
+  description: string
+}
+
 /**
- * What a sync pulled in, keyed by slug. Published as /sync-state.json with the
- * site, so the poll can tell whether a rebuild is needed. `branch` is absent
- * from a state deployed before it was recorded.
+ * What a sync pulled in, keyed by slug: recorded in public/sync-state.json,
+ * where the site navigation reads the synced projects from, and published with
+ * the site as /sync-state.json, so the poll can tell whether a rebuild is needed.
  */
-export type SyncState = Record<string, { sha: string; description: string; branch?: string }>
+export type SyncState = Record<string, SyncedSource>
+
+/**
+ * The state the live site was built from, as the poll fetches it. A site
+ * deployed before a field was recorded lacks it.
+ */
+export type DeployedSyncState = Record<string, Pick<SyncedSource, 'sha' | 'description'> & Partial<SyncedSource>>
+
+/** Where a sync records its state, relative to the repo root. */
+export const SYNC_STATE_PATH = 'public/sync-state.json'
 
 interface ContentEntry {
   name: string
@@ -72,8 +95,44 @@ export async function listDocsSources(owner: string): Promise<DocsSource[]> {
 
 export function syncStateOf(sources: DocsSource[]): SyncState {
   return Object.fromEntries(
-    sources.map(({ slug, sha, description, branch }) => [slug, { sha, description, branch }]),
+    sources.map(({ slug, repo, branch, sha, description }) => [slug, { repo, branch, sha, description }]),
   )
+}
+
+/** Records under `root` what a sync pulled in from `sources`. */
+export function writeSyncState(root: string, sources: DocsSource[]): void {
+  const path = join(root, SYNC_STATE_PATH)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, serializeSyncState(syncStateOf(sources)), 'utf-8')
+}
+
+/**
+ * The state the last sync recorded under `root`; empty when nothing was synced.
+ * Throws on a file it cannot read: a build that went on would publish the site
+ * without the synced projects.
+ */
+export function readSyncState(root: string): SyncState {
+  const path = join(root, SYNC_STATE_PATH)
+  if (!existsSync(path)) return {}
+
+  const unreadable = (why: string) =>
+    new Error(`Cannot read ${SYNC_STATE_PATH} (${why}): run \`bun run generate\` to sync the docs again.`)
+
+  let data: unknown
+  try {
+    data = JSON.parse(readFileSync(path, 'utf-8'))
+  } catch {
+    throw unreadable('not JSON')
+  }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) throw unreadable('not an object')
+
+  for (const [slug, entry] of Object.entries(data)) {
+    const fields = entry as Record<string, unknown> | null
+    for (const key of ['repo', 'branch', 'sha', 'description'] as const) {
+      if (typeof fields?.[key] !== 'string') throw unreadable(`${slug} has no ${key}`)
+    }
+  }
+  return data as SyncState
 }
 
 /** Stable serialization: sorted by slug, whatever the order sources came in. */
@@ -87,7 +146,7 @@ export function serializeSyncState(state: SyncState): string {
  * (`deployed`, null when the site has none) and the `current` one. Empty when
  * the site is up to date: any line means a rebuild is needed.
  */
-export function describeChanges(deployed: SyncState | null, current: SyncState): string[] {
+export function describeChanges(deployed: DeployedSyncState | null, current: SyncState): string[] {
   if (!deployed) return ['No sync-state.json on the live site (rebuild needed)']
 
   const slugs = new Set([...Object.keys(deployed), ...Object.keys(current)])

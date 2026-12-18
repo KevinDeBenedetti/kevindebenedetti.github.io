@@ -3,8 +3,8 @@
  * edit links and generated pages derived from them.
  *
  * Projects come from two places under `root`:
- *   - synced projects: synced/.repos-metadata.json (written by sync-docs.ts)
- *     and the docs cloned to synced/<slug>/
+ *   - synced projects: the sync state (public/sync-state.json, written by
+ *     sync-docs.ts) and the docs cloned to synced/<slug>/
  *   - local projects: docs/<slug>/index.md carrying a `repo:` frontmatter field
  *
  * Reads the filesystem, writes nothing: callers write `pages` to disk.
@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
-import type { RepoMetadata } from './sync-docs'
+import { readSyncState } from './docs-sources'
 
 const HUB_REPO = 'KevinDeBenedetti/kevindebenedetti.github.io'
 /** Frontmatter field carried by every index page generated here. */
@@ -116,15 +116,18 @@ function isSourcePage(filePath: string): boolean {
 
 // ── Projects ───────────────────────────────────────────────────────────────
 function syncedProjects(root: string): Project[] {
-  const metadataPath = join(root, 'synced', '.repos-metadata.json')
-  if (!existsSync(metadataPath)) return []
-
-  const repos: RepoMetadata[] = JSON.parse(readFileSync(metadataPath, 'utf-8'))
-
-  return repos
-    .map((repo) => {
-      const dir = `synced/${repo.slug}`
-      return { ...repo, dir, hasSourceIndex: isSourcePage(join(root, dir, 'index.md')) }
+  return Object.entries(readSyncState(root))
+    .map(([slug, { repo, branch, description }]) => {
+      const dir = `synced/${slug}`
+      return {
+        slug,
+        title: titleCase(slug),
+        description,
+        repo,
+        branch,
+        dir,
+        hasSourceIndex: isSourcePage(join(root, dir, 'index.md')),
+      }
     })
     .filter((project) => existsSync(join(root, project.dir)))
 }

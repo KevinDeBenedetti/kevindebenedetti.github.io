@@ -6,18 +6,18 @@
  * Only reads public data: GITHUB_TOKEN is optional and just raises rate limits.
  */
 import { appendFileSync } from 'node:fs'
-import { describeChanges, listDocsSources, syncStateOf, type SyncState } from './docs-sources'
+import { describeChanges, listDocsSources, syncStateOf, type DeployedSyncState } from './docs-sources'
 import { OWNER } from './github'
 
 const SITE_URL = process.env.SITE_URL ?? 'https://kevindebenedetti.github.io'
 
-async function fetchDeployedState(): Promise<SyncState | null> {
+async function fetchDeployedState(): Promise<DeployedSyncState | null> {
   const response = await fetch(`${SITE_URL}/sync-state.json`, { cache: 'no-store' })
   if (response.status === 404) return null
   if (!response.ok) {
     throw new Error(`Failed to fetch deployed sync state: ${response.status} ${response.statusText}`)
   }
-  return (await response.json()) as SyncState
+  return (await response.json()) as DeployedSyncState
 }
 
 async function main(): Promise<void> {

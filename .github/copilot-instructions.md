@@ -22,7 +22,7 @@
 - Treat `synced/<project>/**` as copies from source repositories: the folder is gitignored and emptied by every `bun run sync-docs`.
 - If documentation belongs to a source repository, change it in that repository, never in the synced copy here.
 - `public/**` holds this repository's static assets; `public/sync-state.json` is generated.
-- A synced project is any public repository of the owner with a root `docs/` folder (`synced/.repos-metadata.json` lists them). A local project is a `docs/<slug>/index.md` with a `repo:` frontmatter field and an H1; its index page is regenerated from that frontmatter.
+- A synced project is any public repository of the owner with a root `docs/` folder (the sync state, `public/sync-state.json`, lists them). A local project is a `docs/<slug>/index.md` with a `repo:` frontmatter field and an H1; its index page is regenerated from that frontmatter.
 
 ## Commands
 

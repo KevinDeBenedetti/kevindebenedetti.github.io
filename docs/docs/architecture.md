@@ -15,7 +15,7 @@ GitHub repos (public)
         ▼
   scripts/sync-docs.ts
         │  writes synced/<project>/**
-        │  writes synced/.repos-metadata.json
+        │  writes public/sync-state.json
         ▼
   scripts/generate-config.ts
         │  writes docs/index.md
@@ -36,9 +36,8 @@ GitHub repos (public)
 1. Asks `scripts/docs-sources.ts` for the **docs sources**: the public repositories that are not archived, disabled, or forks and have a root `docs/` folder, each with the git tree SHA of that folder (read through the GitHub REST API). This repository itself is skipped.
 2. For each source, performs a `git clone --template= --depth=1 --filter=blob:none --sparse` (the empty template copies no sample hooks into the throwaway clone), checks out only the `docs/` directory, and copies it to `synced/<repo-name>/`.
 3. Stops with an error if a source cannot be cloned, before writing the files below: the build fails and the previous site stays online, instead of a deploy without that project.
-4. Writes `synced/.repos-metadata.json` — a sorted array of `{ slug, title, description, repo, branch }` records (`branch` is the repository's default branch, which the source card and edit links point at) for every synced project.
-5. Writes `public/sync-state.json` — the git tree SHA of each project's `docs/`, its description and its default branch. It ships with the site at `/sync-state.json` and lets the scheduled poll know what the live site was built from.
-6. Deletes the temporary clones. They are made in a fresh folder under the system temp folder, never inside this repository: a clone writes `.git/config` and `.git/hooks/`, which some environments (an agent sandbox) refuse inside a project.
+4. Writes the sync state, `public/sync-state.json`: for each synced project, its `owner/name` repository, its default branch (which the source card and edit links point at), the git tree SHA of its `docs/` and its description (see [Configuration](./configuration.md#public-sync-state-json)). The site navigation builds the synced projects from it, and it ships with the site at `/sync-state.json`, which lets the scheduled poll know what the live site was built from.
+5. Deletes the temporary clones. They are made in a fresh folder under the system temp folder, never inside this repository: a clone writes `.git/config` and `.git/hooks/`, which some environments (an agent sandbox) refuse inside a project.
 
 The scheduled poll gets the current state from the same `scripts/docs-sources.ts` listing, so the sync and the poll cannot disagree on what a repository's state is.
 
@@ -48,7 +47,7 @@ A sync reset empties `synced/` and removes the previous `public/sync-state.json`
 
 **Entry point:** `scripts/generate-config.ts`
 
-Both this step and `.vitepress/config.ts` get their data from one module, `scripts/site-navigation.ts`. It reads `synced/.repos-metadata.json` and discovers locally managed projects from `docs/` subdirectories whose `index.md` frontmatter has a `repo:` field (see [Configuration](./configuration.md#local-project-metadata)). It writes nothing itself; its rules are covered by `scripts/__tests__/site-navigation.test.ts`.
+Both this step and `.vitepress/config.ts` get their data from one module, `scripts/site-navigation.ts`. It reads the synced projects from the sync state (`public/sync-state.json`, read and checked by `scripts/docs-sources.ts`) and discovers locally managed projects from `docs/` subdirectories whose `index.md` frontmatter has a `repo:` field (see [Configuration](./configuration.md#local-project-metadata)). It writes nothing itself; its rules are covered by `scripts/__tests__/site-navigation.test.ts`.
 
 ### Site navigation
 

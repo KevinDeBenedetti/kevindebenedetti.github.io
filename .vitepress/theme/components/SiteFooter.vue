@@ -1,23 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useData } from 'vitepress'
-import type { DefaultTheme } from 'vitepress'
 import { OWNER_PROFILE_URL } from '../../../scripts/hub'
+import type { HubThemeConfig } from '../theme-config'
 
-const { theme, frontmatter } = useData()
+const { theme, frontmatter } = useData<HubThemeConfig>()
 
-// Extract project links from the "Projects" dropdown in nav
-const projects = computed(() => {
-  const nav = theme.value.nav as DefaultTheme.NavItem[]
-  const projectsEntry = nav.find(
-    (item): item is DefaultTheme.NavItemWithChildren =>
-      'items' in item && item.text === 'Projects'
-  )
-  if (!projectsEntry) return []
-  return (projectsEntry.items as DefaultTheme.NavItemWithLink[]).filter(
-    (item): item is DefaultTheme.NavItemWithLink => 'link' in item
-  )
-})
+// One link per project, from the site navigation (scripts/site-navigation.ts).
+const projects = computed(() => theme.value.projectLinks)
 
 // Hide footer on doc pages (layout: 'doc' or no explicit layout, which defaults to doc)
 const isDocPage = computed(() =>
@@ -31,7 +21,7 @@ const year = new Date().getFullYear()
   <footer v-if="!isDocPage" class="sf">
     <div class="sf__inner">
       <!-- Per-project quick-links row -->
-      <nav class="sf__projects" aria-label="Projects">
+      <nav v-if="projects.length > 0" class="sf__projects" aria-label="Projects">
         <a
           v-for="p in projects"
           :key="p.link"

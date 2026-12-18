@@ -57,6 +57,7 @@ Both this step and `.vitepress/config.ts` get their data from one module, `scrip
 | ---------- | -------------------------------------------------------------------- |
 | `projects` | Synced and local projects, sorted by `order` then slug               |
 | `nav`      | Top navigation bar items (Home, About)                               |
+| `projectLinks` | One link per project, in project order: the footer's project row (`themeConfig.projectLinks`) |
 | `sidebar`  | Per-project sidebar trees, built by walking the Markdown files       |
 | `pages`    | The pages to write: missing project index pages, the homepage and the Projects page |
 
@@ -86,15 +87,14 @@ Custom VitePress theme lives in `.vitepress/theme/`:
 |------|------|
 | `index.ts` | Theme entry point — loads the global CSS, registers the components globally and installs the page transitions on the router |
 | `Layout.vue` | Default layout with the `home-hero-image` and `layout-bottom` slots filled, plus the appearance-toggle wipe |
+| `theme-config.ts` | Type of the theme config: the default theme's, plus the `projectLinks` the footer reads |
 | `page-transition.ts` | View Transitions on client-side navigation (progressive, reduced-motion aware) |
 | `custom.css` | Design tokens (`--c-*`, light/dark), VitePress variable mapping, component styles |
 | `components/HomeAvatar.vue` | Avatar image shown in the hero section |
-| `components/HomeSocial.vue` | GitHub and website links (registered, not used by any page yet) |
 | `components/AboutProfile.vue` | Profile rendered by the About page |
-| `components/ProjectCard.vue` | Linked project card (registered, not used by any page yet) |
 | `components/ProjectLinks.vue` | Docs and GitHub links in the Projects table |
 | `components/ScrollTop.vue` | Floating scroll-to-top button |
-| `components/SiteFooter.vue` | Footer rendered on every page |
+| `components/SiteFooter.vue` | Footer of the pages that are not docs pages: a link to each project (`projectLinks`, from the site navigation) and the GitHub profile |
 
 ### Motion
 

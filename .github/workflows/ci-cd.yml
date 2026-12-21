@@ -52,7 +52,6 @@ jobs:
       run-typecheck: true
       run-test: true
       run-build: true
-      run-link-check: false
     secrets:
       github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -62,8 +61,7 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: KevinDeBenedetti/github-workflows/.github/workflows/security.yml@82f3cdfdb89a276f2a9ccbf446cf1e8fdd13da25 # v0.61.1
     with:
-      run-node-audit: true
-      run-python-audit: false
+      run-osv-scan: true
       run-secret-scan: true
       run-codeql: false
     permissions:

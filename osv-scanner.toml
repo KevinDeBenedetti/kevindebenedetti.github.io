@@ -1,0 +1,17 @@
+# Advisories in dependencies the tests use only. Drop an entry once a bump clears it.
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g" # glob
+reason = "Test-only dev chain (@vue/test-utils > js-beautify > glob 13 / editorconfig > minimatch 10), never shipped in the built site; the fix needs a major that js-beautify and editorconfig do not allow yet"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c" # glob
+reason = "Test-only dev chain (@vue/test-utils > js-beautify > glob 13 / editorconfig > minimatch 10), never shipped in the built site; the fix needs a major that js-beautify and editorconfig do not allow yet"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4" # minimatch
+reason = "Test-only dev chain (@vue/test-utils > js-beautify > glob 13 / editorconfig > minimatch 10), never shipped in the built site; the fix needs a major that js-beautify and editorconfig do not allow yet"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249" # minimatch
+reason = "Test-only dev chain (@vue/test-utils > js-beautify > glob 13 / editorconfig > minimatch 10), never shipped in the built site; the fix needs a major that js-beautify and editorconfig do not allow yet"

@@ -27,7 +27,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 ## Kept off the site
 
-VitePress builds every Markdown file under the repo root (`srcDir: '.'`). `GLOSSARY.md`, `docs/adr/**` and `CLAUDE.md` are listed in `srcExclude` in `.vitepress/config.ts`, so they stay in the repository and never become pages. Keep them there: a new agent-facing Markdown file outside `.agents/` and `.scratch/` needs its own `srcExclude` entry.
+VitePress builds every Markdown file under the repo root (`srcDir: '.'`). `GLOSSARY.md`, `docs/adr/**` and `AGENTS.md` are listed in `srcExclude` in `.vitepress/config.ts`, so they stay in the repository and never become pages. Keep them there: a new agent-facing Markdown file outside `.agents/` and `.scratch/` needs its own `srcExclude` entry.
 
 ## Use the glossary's vocabulary
 

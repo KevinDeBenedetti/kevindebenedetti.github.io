@@ -74,7 +74,7 @@ kevindebenedetti.github.io/
 │   ├── generate-config.ts     # Writes the generated index pages and homepage
 │   └── check-docs-changes.ts  # Used by docs-poll.yml to detect changes
 ├── synced/                    # Synced project docs — gitignored, rebuilt on CI
-├── CLAUDE.md                  # Agent instructions — excluded from the site
+├── AGENTS.md                  # Agent instructions — excluded from the site
 ├── GLOSSARY.md                # Domain vocabulary — excluded from the site
 ├── package.json
 ├── prek.toml                  # Git hooks (also run in CI)

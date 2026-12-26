@@ -26,9 +26,9 @@ const { projects, nav, sidebar, projectLinks } = buildSiteNavigation(ROOT)
 // https://vitepress.dev/reference/site-config
 export default defineConfigWithTheme<HubThemeConfig>({
   srcDir: '.',
-  // CLAUDE.md, GLOSSARY.md and docs/adr/ are agent material for this repo,
+  // AGENTS.md, GLOSSARY.md and docs/adr/ are agent material for this repo,
   // not hub pages (see .agents/domain.md); CHANGELOG.md is release-please's.
-  srcExclude: ['README.md', 'TODO.md', 'CHANGELOG.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/adr/**'],
+  srcExclude: ['README.md', 'TODO.md', 'CHANGELOG.md', 'AGENTS.md', 'GLOSSARY.md', 'docs/adr/**'],
   // synced/<slug>/ and docs/<slug>/ are both served at /<slug>/ (scripts/site-navigation.ts).
   rewrites: pageRoute,
   cleanUrls: true,
